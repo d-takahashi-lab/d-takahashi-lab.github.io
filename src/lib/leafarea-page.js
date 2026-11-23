@@ -1244,8 +1244,11 @@ const batchStart = e => [e.name, e.taken, elapsed(e)];
 const batchName = suffix => `${batch.folder}_${suffix}.csv`;
 // Every plant in every image (long format).
 $('batch-csv-plants').addEventListener('click', () => {
-  const rows = [[...batchHead(), ...plantHead()]];
-  batch.entries.forEach(e => e.regions.forEach(g => g.plants.forEach(p => rows.push([...batchStart(e), ...plantCols(g, p, e.scale ?? batch.scale, e.white)]))));
+  // plant by plant (region, then plant number), each in the order taken
+  const items = [];
+  batch.entries.forEach((e, i) => e.regions.forEach(g => g.plants.forEach(p => items.push({i, id: g.id, label: p.label, row: [...batchStart(e), ...plantCols(g, p, e.scale ?? batch.scale, e.white)]}))));
+  items.sort((a, b) => a.id - b.id || a.label - b.label || a.i - b.i);
+  const rows = [[...batchHead(), ...plantHead()], ...items.map(x => x.row)];
   download(new Blob([csv(rows)], {type: 'text/csv'}), batchName('plants'));
 });
 // The area of each plant: one row per image, one column per plant (for growth curves).
