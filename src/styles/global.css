@@ -85,7 +85,6 @@ html[lang=en] .identity-name,html[lang=en] .identity-name-compact { font-family:
 .page-sections {display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6);margin-top:var(--space-5);font-size:var(--text-small);line-height:var(--page-sections-line);}
 .page-sections a { text-underline-offset: 7px; }
 .page-sections a[aria-current=true] { text-decoration: underline; }
-.research-overview {margin:var(--space-7) var(--gutter) 0;max-width:780px;color:var(--body);font-size:var(--text-body);line-height:var(--leading-body);}
 .page-intro { max-width: 780px; font-size: var(--text-body); line-height: var(--leading-body); color: var(--body); margin-top: var(--space-5); }
 .section { padding: var(--space-7) var(--gutter) var(--space-8); }
 
@@ -183,7 +182,7 @@ figcaption { font-family: var(--font-sans); font-size: var(--text-meta); color: 
 .pub-authors strong { font-weight: 600; color: var(--text); }
 .pub-reference { font-size: var(--text-small); line-height: var(--leading-meta); margin-top: var(--space-2); color: var(--body); overflow-wrap: anywhere; }
 .pub-note { font-size: var(--text-meta); line-height: var(--leading-meta); color: var(--muted); margin-top: var(--space-2); }
-.pub-actions,.related-links { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); align-items: baseline; margin-top: var(--space-3); font-size: var(--text-meta); color: var(--muted); line-height: var(--leading-meta); }
+.pub-actions { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); align-items: baseline; margin-top: var(--space-3); font-size: var(--text-meta); color: var(--muted); line-height: var(--leading-meta); }
 .doi-link { overflow-wrap: anywhere; max-width: 100%; }
 .archive-footnote { margin: var(--space-5) 0 0 122px; font-size: var(--text-meta); color: var(--muted); line-height: var(--leading-meta); }
 /* News: dates/years are data, article subjects are content headings. */
