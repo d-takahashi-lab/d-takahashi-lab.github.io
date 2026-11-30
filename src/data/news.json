@@ -1,5 +1,39 @@
 [
   {
+    "id": "2026-11-30-9d9c95d4",
+    "date": "2026-12-04",
+    "status": "published",
+    "type": "EVENT",
+    "anchor": "news-2026-11-30-9d9c95d4",
+    "ja": {
+      "title": "「植物科学をもっと盛り上げる会」に参加しました",
+      "summary": "",
+      "body": "「植物科学をもっと盛り上げる会」に参加しました\n\n11月27〜29日に淡路島で開催された「植物科学をもっと盛り上げる会」に、高橋が参加しました。ざっくばらんな雰囲気の中で研究を紹介するとともに、様々な分野や世代の研究者との交流を通じて、今後の研究につながる多くの刺激を得ることができました。"
+    },
+    "en": {
+      "title": "Plant Science Workshop on Awaji Island",
+      "summary": "",
+      "body": "Daisuke Takahashi participated in a plant science workshop held on Awaji Island from November 27 to 29. The workshop provided a relaxed and open atmosphere for sharing our research and exchanging ideas with researchers from diverse disciplines and career stages, offering plenty of inspiration for future research."
+    },
+    "link": "https://sites.google.com/view/promote-plant-science/?pli=1&authuser=0",
+    "images": [
+      {
+        "src": "images/news/86e1fd3d-c3b5-49de-83d6-b5e447901161.jpg",
+        "alt": "「植物科学をもっと盛り上げる会」に参加しました（1）",
+        "altEn": "Plant Science Workshop on Awaji Island（1）",
+        "caption": "",
+        "captionEn": ""
+      },
+      {
+        "src": "images/news/927cc28b-e65e-4d2b-9d96-ece8787e9dab.jpg",
+        "alt": "「植物科学をもっと盛り上げる会」に参加しました（2）",
+        "altEn": "Plant Science Workshop on Awaji Island（2）",
+        "caption": "",
+        "captionEn": ""
+      }
+    ]
+  },
+  {
     "id": "2026-11-08-9d0f8a07",
     "date": "2026-11-09",
     "status": "published",
