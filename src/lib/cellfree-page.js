@@ -1,0 +1,482 @@
+/* Browser side of the Cell-Free Primer Designer: reads the form, designs the primers of the 1st PCR,
+   checks what else they would amplify, draws the expression template and writes the files out. The
+   design itself is in cellfree.js, the search in cellfree-reference.js / cellfree-specificity.js and
+   the pictures and files in cellfree-output.js. The page language comes from <html lang>. */
+
+import {inspectCds, WHEAT_GERM_SPLIT_PCR, VERSION, PREFERRED, EXTENDED, DEFAULTS} from './cellfree.js';
+import {parseFasta, fastaId} from './sequence.js';
+import {referenceBuilder, SEARCH_DEFAULTS} from './cellfree-reference.js';
+import {designTarget} from './cellfree-specificity.js';
+import {
+  templateMap, sequenceParts, toCsv, toTsv, primerRows, PRIMER_COLUMNS, orderRows, ORDER_COLUMNS,
+  projectJson, primerFasta, productFasta, proteinFasta, specificityCsv,
+} from './cellfree-output.js';
+import {tmConditions} from './tm.js';
+
+const root = document.getElementById('cellfree');
+const en = document.documentElement.lang === 'en';
+const $ = id => document.getElementById('cf-' + id);
+const num = n => Number(n).toLocaleString('en-US');
+const escape = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+const TEXT = en ? {
+  nothingRead: 'Nothing read yet.',
+  read: n => `${num(n)} sequence(s) read.`,
+  firstFifty: n => `${num(n)} sequences; the first 50 are shown.`,
+  noTargets: 'Enter at least one coding sequence.',
+  working: (i, n, id) => `${i} / ${n} — ${id}`,
+  stopped: 'Stopped.',
+  noReference: 'No reference loaded. Specificity will not be evaluated.',
+  reading: (seqs, bases) => `Reading… ${num(seqs)} sequences, ${num(bases)} bases`,
+  loaded: (name, seqs, bases) =>
+    `${name}: ${num(seqs)} sequences, ${num(bases)} bases. Cross-amplification will be checked against this.`,
+  notChecked: 'specificity not evaluated',
+  checkedAgainst: name => `checked against ${name}`,
+  columns: ['ID', 'Result', 'Forward (5′→3′)', 'Reverse (5′→3′)', 'Tm F/R', 'Template', 'Other products', 'Notes'],
+  targetColumns: ['ID', 'CDS', 'Protein', 'GC', 'Start / stop', ''],
+  expressed: (aa, tagged) => `${aa} aa expressed, ${tagged} aa with the tag`,
+  primerHead: ['', 'Sequence (5′→3′)', 'Full', 'Annealing part', 'Length', 'Tm', 'GC', 'Structure score'],
+  forward: 'Forward', reverse: 'Reverse', secondPcr: '2nd PCR',
+  primers: 'Primers', checks: 'Checks', specificity: 'Specificity',
+  templateOf: (condition, bp) => `Expression template (condition ${condition}, ${num(bp)} bp)`,
+  ok: protein => `The template reads as it should: ${protein}… + His₆ + stop.`,
+  problems: list => `Problems: ${list}`,
+  differs: 'Conditions A and B would not give the same protein.',
+  notEvaluated: 'Specificity not evaluated: no reference was supplied.',
+  specific: 'Nothing else in the reference is amplified.',
+  notSpecific: n => `${n} other sequence(s) in the reference would be amplified.`,
+  searched: s => `${num(s.sequences)} sequences searched; at most ${s.settings.maxMismatches} mismatches `
+    + `per primer and ${s.settings.maxEndMismatches} within the last ${s.settings.endWindow} bases; `
+    + `products of ${num(s.settings.minProduct)}–${num(s.settings.maxProduct)} bp.`,
+  truncated: 'Only the first products found are listed.',
+  noProduct: 'No product at all, not even on the intended sequence.',
+  specHead: ['Reference', '', 'Forward', 'Reverse', 'Mismatches F/R', '3′ end', 'Product'],
+  onTarget: 'on target', offTarget: 'off target',
+  primerLabel: 'primer', referenceLabel: 'reference',
+  copyTemplate: 'Copy the template', copyPrimers: 'Copy both primers', copyProtein: 'Copy the protein',
+  saveMap: 'Save the map (SVG)',
+  files: ['Primer table (CSV)', 'Primer table (TSV)', 'Specificity (CSV)', 'Primers (FASTA)',
+    'PCR products (FASTA)', 'Proteins (FASTA)', 'Order list (CSV)', 'Project (JSON)'],
+  empty: 'Paste a coding sequence and press “Design” to see the primers and the expression template here.',
+} : {
+  nothingRead: 'まだ何も読み込まれていません。',
+  read: n => `${num(n)}本の配列を読み込みました。`,
+  firstFifty: n => `${num(n)}本のうち、最初の50本を表示しています。`,
+  noTargets: 'コード配列（CDS）を1本以上入れてください。',
+  working: (i, n, id) => `${i} / ${n} — ${id}`,
+  stopped: '中止しました。',
+  noReference: '参照配列がありません。特異性は調べません。',
+  reading: (seqs, bases) => `読み込み中… ${num(seqs)}本、${num(bases)}塩基`,
+  loaded: (name, seqs, bases) =>
+    `${name}：${num(seqs)}本、${num(bases)}塩基。この配列に対して交差増幅を調べます。`,
+  notChecked: '特異性は調べていません',
+  checkedAgainst: name => `${name}に対して確認`,
+  columns: ['ID', '判定', 'フォワード (5′→3′)', 'リバース (5′→3′)', 'Tm F/R', '鋳型', 'ほかに増える配列', '備考'],
+  targetColumns: ['ID', 'CDS', 'タンパク質', 'GC', '開始 / 終止', ''],
+  expressed: (aa, tagged) => `発現する領域は${aa}アミノ酸、タグを含めて${tagged}アミノ酸`,
+  primerHead: ['', '配列 (5′→3′)', '全長', '結合する部分', '長さ', 'Tm', 'GC', '構造スコア'],
+  forward: 'フォワード', reverse: 'リバース', secondPcr: '2nd PCR',
+  primers: 'プライマー', checks: '確認', specificity: '特異性',
+  templateOf: (condition, bp) => `発現鋳型（条件${condition}、${num(bp)} bp）`,
+  ok: protein => `鋳型は意図どおりに読まれます：${protein}… + His₆ + 終止コドン。`,
+  problems: list => `問題：${list}`,
+  differs: '条件Aと条件Bで、できるタンパク質が一致しません。',
+  notEvaluated: '参照配列がないため、特異性は調べていません。',
+  specific: '参照配列の中で、ほかに増える配列はありません。',
+  notSpecific: n => `参照配列の中に、ほかに増えてしまう配列が${n}本あります。`,
+  searched: s => `${num(s.sequences)}本を探索。プライマー1本あたりミスマッチ${s.settings.maxMismatches}個まで`
+    + `（うち3′末端${s.settings.endWindow}塩基には${s.settings.maxEndMismatches}個まで）、`
+    + `産物の長さ${num(s.settings.minProduct)}–${num(s.settings.maxProduct)} bp。`,
+  truncated: '見つかった産物のうち、最初の分だけを表示しています。',
+  noProduct: '目的の配列も含め、産物が1つも見つかりませんでした。',
+  specHead: ['参照配列', '', 'フォワード', 'リバース', 'ミスマッチ F/R', '3′末端', '産物'],
+  onTarget: '目的', offTarget: '目的外',
+  primerLabel: 'プライマー', referenceLabel: '参照配列',
+  copyTemplate: '鋳型をコピー', copyPrimers: 'プライマー2本をコピー', copyProtein: 'タンパク質をコピー',
+  saveMap: '図を保存（SVG）',
+  files: ['プライマーの表（CSV）', 'プライマーの表（TSV）', '特異性（CSV）', 'プライマー（FASTA）',
+    'PCR産物（FASTA）', 'タンパク質（FASTA）', '発注リスト（CSV）', '設計の記録（JSON）'],
+  empty: 'コード配列（CDS）を貼り付けて「設計する」を押すと、プライマーと発現鋳型がここに表示されます。',
+};
+
+const REASONS = en ? {
+  length: 'length', tm: 'Tm', 'tm-difference': 'Tm difference', gc: 'GC content',
+  run: 'same base in a row', 'self-complementarity': 'self-complementarity',
+  "3'-end-complementarity": "3′ end complementarity", hairpin: 'hairpin',
+  'oligo-length': 'full oligo length', 'extended-range': 'extended range used',
+  'cross-amplification': 'amplifies something else',
+} : {
+  length: '長さ', tm: 'Tm', 'tm-difference': 'TmのF/R差', gc: 'GC含量',
+  run: '同じ塩基の連続', 'self-complementarity': '自己相補性',
+  "3'-end-complementarity": '3′末端の相補性', hairpin: 'ヘアピン',
+  'oligo-length': 'オリゴ全長', 'extended-range': '拡張条件で設計',
+  'cross-amplification': 'ほかの配列も増える',
+};
+const reason = r => {
+  const [name, side] = String(r).split(':');
+  const word = REASONS[name] || name;
+  return side ? `${word} (${side === 'forward' ? TEXT.forward : TEXT.reverse})` : word;
+};
+
+const system = WHEAT_GERM_SPLIT_PCR;
+let reference = null;
+let results = [];
+let selected = 0;
+let running = false, stopped = false;
+
+/* ---------- reading the targets ---------- */
+
+function targets(){
+  const text = $('targets').value.trim();
+  if (!text) return [];
+  return parseFasta(text).map((r, i) => ({
+    id: fastaId(r.name) || `target_${i + 1}`,
+    description: r.name,
+    sequence: r.sequence,
+    info: inspectCds(r.sequence),
+  }));
+}
+
+const NOTES = en ? {
+  'no-start-codon': 'no start codon', 'no-stop-codon': 'no stop codon',
+  'not-a-multiple-of-three': 'not a multiple of three', 'internal-stop-codon': 'internal stop codon',
+  'ambiguous-bases': 'ambiguous bases', 'too-short': 'too short',
+} : {
+  'no-start-codon': '開始コドンがない', 'no-stop-codon': '終止コドンがない',
+  'not-a-multiple-of-three': '長さが3の倍数でない', 'internal-stop-codon': '途中に終止コドン',
+  'ambiguous-bases': '曖昧な塩基', 'too-short': '短すぎる',
+};
+
+function showTargets(){
+  const list = targets();
+  const box = $('targets-read');
+  if (!list.length){ box.innerHTML = `<p class="cs-note">${TEXT.nothingRead}</p>`; return; }
+  const rows = list.slice(0, 50).map(t => {
+    const i = t.info;
+    const notes = i.notes.map(n => NOTES[n] || n).join('、');
+    return `<tr><td class="pd-mono">${escape(t.id)}</td><td>${num(i.length)} bp</td>`
+      + `<td>${num(i.proteinLength)} aa</td><td>${i.gc.toFixed(1)} %</td>`
+      + `<td>${escape(i.startCodon)} / ${escape(i.stopCodon || '—')}</td>`
+      + `<td>${notes ? `<span class="cf-grade is-warning">${escape(notes)}</span>` : ''}</td></tr>`;
+  });
+  box.innerHTML = `<div class="tool-table"><table><thead><tr>`
+    + TEXT.targetColumns.map(h => `<th>${h}</th>`).join('')
+    + `</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+    + `<p class="cs-note pd-after">${TEXT.read(list.length)}`
+    + `${list.length > 50 ? ' ' + TEXT.firstFifty(list.length) : ''}</p>`;
+}
+
+/* ---------- the reference ---------- */
+
+async function loadReference(file){
+  const builder = referenceBuilder({name: file.name});
+  $('ref-progress').hidden = false;
+  const bar = $('ref-bar');
+  const total = file.size || 1;
+  let read = 0;
+  const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  for (;;){
+    const {value, done} = await reader.read();
+    if (done) break;
+    builder.push(value);
+    read += value.length;
+    bar.style.width = `${Math.min(100, (read / total) * 100).toFixed(1)}%`;
+    $('ref-status').textContent = TEXT.reading(builder.sequences, builder.bases);
+    await new Promise(r => setTimeout(r));
+  }
+  reference = builder.finish();
+  $('ref-progress').hidden = true;
+  $('ref-status').textContent = TEXT.loaded(reference.name, reference.entries.length, reference.seq.length);
+}
+
+/* ---------- designing ---------- */
+
+const value = (id, fallback) => {
+  const raw = $(id).value.trim();
+  if (raw === '') return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+};
+
+const settings = () => ({
+  minLength: value('min-length', PREFERRED.minLength),
+  maxLength: value('max-length', PREFERRED.maxLength),
+  optTm: value('opt-tm', DEFAULTS.optTm),
+  minTm: value('min-tm', PREFERRED.minTm),
+  maxTm: value('max-tm', PREFERRED.maxTm),
+  maxTmDiff: value('tm-diff', PREFERRED.maxTmDiff),
+  minGc: value('min-gc', PREFERRED.minGc),
+  maxGc: value('max-gc', PREFERRED.maxGc),
+  maxOligoLength: value('max-oligo', DEFAULTS.maxOligoLength),
+  monovalent: value('monovalent', DEFAULTS.monovalent),
+  divalent: value('divalent', DEFAULTS.divalent),
+  dntp: value('dntp', DEFAULTS.dntp),
+  oligo: value('oligo', DEFAULTS.oligo),
+  tag: $('tag').value,
+});
+
+const searchSettings = () => ({
+  maxMismatches: value('max-mismatches', SEARCH_DEFAULTS.maxMismatches),
+  maxEndMismatches: value('max-end-mismatches', SEARCH_DEFAULTS.maxEndMismatches),
+  minProduct: value('min-product', SEARCH_DEFAULTS.minProduct),
+  maxProduct: value('max-product', SEARCH_DEFAULTS.maxProduct),
+});
+
+async function run(){
+  if (running) return;
+  const list = targets();
+  $('message').textContent = '';
+  if (!list.length){ $('message').textContent = TEXT.noTargets; return; }
+  running = true; stopped = false;
+  $('run').disabled = true; $('stop').disabled = false;
+  $('run-progress').hidden = false;
+  const bar = $('run-bar');
+  const region = {mode: $('mode').value, from: value('from', 1), to: value('to', null)};
+  const condition = $('condition').value;
+  const manualF = $('manual-f').value.trim(), manualR = $('manual-r').value.trim();
+  const common = {...settings(), region, condition, system, reference, search: searchSettings()};
+  results = [];
+  for (let i = 0; i < list.length; i++){
+    if (stopped) break;
+    const t = list[i];
+    $('format').textContent = TEXT.working(i + 1, list.length, t.id);
+    bar.style.width = `${((i + 1) / list.length * 100).toFixed(1)}%`;
+    await new Promise(r => setTimeout(r));
+    let result;
+    try {
+      result = designTarget(t.sequence, {
+        ...common,
+        id: t.id,
+        targetId: t.id,
+        ...(i === 0 && (manualF || manualR) ? {forward: manualF, reverse: manualR} : {}),
+      });
+    } catch (e){
+      result = {error: e.message};
+    }
+    results.push({...result, id: t.id, description: t.description});
+  }
+  running = false;
+  $('run').disabled = false; $('stop').disabled = true;
+  $('run-progress').hidden = true;
+  $('format').textContent = stopped ? TEXT.stopped : '';
+  selected = 0;
+  render();
+}
+
+/* ---------- showing the results ---------- */
+
+const GRADES = ['PASS', 'WARNING', 'FAIL'];
+const gradeClass = g => `cf-grade is-${g.toLowerCase()}`;
+const grade = g => `<span class="${gradeClass(g)}">${g}</span>`;
+
+function render(){
+  const empty = !results.length;
+  $('export').hidden = empty;
+  $('detail').hidden = empty;
+  if (empty){
+    $('table').innerHTML = `<p class="tool-empty">${TEXT.empty}</p>`;
+    $('counts').innerHTML = '';
+    return;
+  }
+  const counts = {PASS: 0, WARNING: 0, FAIL: 0};
+  for (const r of results) counts[r.error ? 'FAIL' : r.grade] = (counts[r.error ? 'FAIL' : r.grade] || 0) + 1;
+  $('counts').innerHTML = GRADES.map(g => `<span>${grade(g)} ${counts[g] || 0}</span>`).join('')
+    + `<span class="cs-note">${reference ? TEXT.checkedAgainst(escape(reference.name)) : TEXT.notChecked}</span>`;
+
+  const rows = results.map((r, i) => {
+    if (r.error) return `<tr data-i="${i}"><td class="pd-mono">${escape(r.id)}</td>`
+      + `<td>${grade('FAIL')}</td><td colspan="6">${escape(r.error)}</td></tr>`;
+    const off = r.specificity?.evaluated ? num(r.specificity.offTarget.length) : '—';
+    const notes = (r.primers?.reasons || r.reasons || []).map(reason).join('、');
+    return `<tr data-i="${i}" class="${i === selected ? 'is-selected' : ''}">`
+      + `<td class="pd-mono">${escape(r.id)}</td>`
+      + `<td>${grade(r.grade)}</td>`
+      + `<td class="pd-mono">${escape(r.forwardPrimer.sequence)}</td>`
+      + `<td class="pd-mono">${escape(r.reversePrimer.sequence)}</td>`
+      + `<td>${r.forwardPrimer.tm.toFixed(1)} / ${r.reversePrimer.tm.toFixed(1)}</td>`
+      + `<td>${num(r.template.length)} bp</td><td>${off}</td><td>${escape(notes)}</td></tr>`;
+  }).join('');
+  $('table').innerHTML = `<div class="tool-table pd-table"><table><thead><tr>`
+    + TEXT.columns.map(h => `<th>${h}</th>`).join('')
+    + `</tr></thead><tbody>${rows}</tbody></table></div>`;
+  for (const tr of $('table').querySelectorAll('tbody tr')){
+    tr.addEventListener('click', () => { selected = Number(tr.dataset.i); render(); });
+  }
+  detail();
+  exportButtons();
+}
+
+function detail(){
+  const r = results[selected];
+  const box = $('detail');
+  if (!r || r.error){
+    box.innerHTML = `<p class="cs-note">${escape(r?.error || '')}</p>`;
+    return;
+  }
+  const parts = sequenceParts(r.template);
+  const legend = parts.map(p => `<span class="cf-key"><span class="cf-dot" style="background:${p.colour}"></span>`
+    + `${escape(p.name)} (${num(p.from)}–${num(p.to)})</span>`).join('');
+  const coloured = parts.map(p => `<span style="color:${p.colour}">${escape(p.sequence)}</span>`).join('');
+  const primerRow = (name, p) => `<tr><td>${name}</td><td class="pd-mono">${escape(p.sequence)}</td>`
+    + `<td>${p.length} nt</td><td class="pd-mono">${escape(p.annealing)}</td>`
+    + `<td>${p.annealingLength} nt</td><td>${p.tm.toFixed(1)} ℃</td><td>${p.gc.toFixed(1)} %</td>`
+    + `<td>${p.self.any} / ${p.self.end} / ${p.hairpin}</td></tr>`;
+  const u = r.universalReverse;
+  box.innerHTML = `
+    <p class="cs-note">${escape(r.id)} — ${TEXT.expressed(r.region.protein.length, r.template.check.protein.length)}
+      ${r.advice ? `<br/><b>${escape(r.advice)}</b>` : ''}</p>
+    <div class="tool-chart">${templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer})}</div>
+    <p class="cf-legend">${legend}</p>
+    <h3 class="pd-h3">${TEXT.primers}</h3>
+    <div class="tool-table"><table><thead><tr>${TEXT.primerHead.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>
+      ${primerRow(TEXT.forward, r.forwardPrimer)}
+      ${primerRow(TEXT.reverse, r.reversePrimer)}
+      <tr><td>${TEXT.secondPcr}</td><td class="pd-mono">${escape(system.secondPcrPrimers.SPU.sequence)}</td>
+        <td colspan="6">SPU</td></tr>
+      <tr><td></td><td class="pd-mono">${escape(system.secondPcrPrimers.deSP6E01.sequence)}</td>
+        <td colspan="6">deSP6E01</td></tr>
+      <tr><td></td><td class="pd-mono">${escape(u.sequence)}</td>
+        <td colspan="6">${escape(u.name)}</td></tr>
+      </tbody></table></div>
+    <h3 class="pd-h3">${TEXT.checks}</h3>
+    <p class="cs-note">${r.template.check.ok
+      ? TEXT.ok(escape(r.template.check.protein.slice(0, 40)))
+      : TEXT.problems(escape(r.template.check.problems.join(', ')))}
+      ${r.sameProtein === false ? ` <b>${TEXT.differs}</b>` : ''}</p>
+    ${specificityPanel(r)}
+    <h3 class="pd-h3">${TEXT.templateOf(escape(r.template.condition), r.template.length)}</h3>
+    <p class="cf-seq">${coloured}</p>
+    <div class="tool-buttons">
+      <button type="button" class="tool-button" data-copy="template">${TEXT.copyTemplate}</button>
+      <button type="button" class="tool-button" data-copy="primers">${TEXT.copyPrimers}</button>
+      <button type="button" class="tool-button" data-copy="protein">${TEXT.copyProtein}</button>
+      <button type="button" class="tool-button" data-copy="svg">${TEXT.saveMap}</button>
+    </div>`;
+  for (const b of box.querySelectorAll('[data-copy]')) b.addEventListener('click', () => take(b.dataset.copy, r));
+}
+
+function specificityPanel(r){
+  const s = r.specificity;
+  const head = `<h3 class="pd-h3">${TEXT.specificity}</h3>`;
+  if (!s?.evaluated) return `${head}<p class="cs-note">${TEXT.notEvaluated}</p>`;
+  const rows = s.products.map(p => `<tr class="${p.onTarget ? '' : 'is-risk'}">
+      <td class="pd-mono">${escape(p.id)}</td>
+      <td>${p.onTarget ? `<span class="cf-grade is-pass">${TEXT.onTarget}</span>`
+        : `<span class="cf-grade is-warning">${TEXT.offTarget}</span>`}</td>
+      <td>${num(p.forward.from)}–${num(p.forward.to)} (${p.forward.strand})</td>
+      <td>${num(p.reverse.from)}–${num(p.reverse.to)} (${p.reverse.strand})</td>
+      <td>${p.forward.mismatches} / ${p.reverse.mismatches}</td>
+      <td>${p.endMismatches}</td>
+      <td>${num(p.size)} bp</td></tr>
+    <tr class="${p.onTarget ? '' : 'is-risk'}"><td colspan="7"><pre class="cf-align">`
+    + `${alignmentHtml(p.forward.alignment)}${alignmentHtml(p.reverse.alignment)}</pre></td></tr>`).join('');
+  return `${head}
+    <p class="cs-note">${s.specific ? TEXT.specific : TEXT.notSpecific(num(s.offTarget.length))}
+      ${TEXT.searched(s)} ${s.truncated ? TEXT.truncated : ''}</p>
+    <div class="tool-table pd-spec"><table><thead><tr>
+      ${TEXT.specHead.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="7">${TEXT.noProduct}</td></tr>`}</tbody></table></div>`;
+}
+
+function alignmentHtml(a){
+  if (!a) return '';
+  const marked = Array.from(a.reference, (c, i) =>
+    a.marks[i] === '|' ? escape(c) : `<span class="cf-mm">${escape(c)}</span>`).join('');
+  return `${escape(a.primer)}  ${TEXT.primerLabel}\n${escape(a.marks)}\n${marked}  ${TEXT.referenceLabel}\n`;
+}
+
+/* ---------- taking things away ---------- */
+
+function take(what, r){
+  const text = what === 'template' ? r.template.sequence
+    : what === 'primers' ? `${r.id}_CFS_F\t${r.forwardPrimer.sequence}\n${r.id}_CFS_R\t${r.reversePrimer.sequence}`
+    : what === 'protein' ? r.template.check.protein
+    : null;
+  if (text !== null){ navigator.clipboard?.writeText(text); return; }
+  download(`${r.id}_template.svg`,
+    templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer}), 'image/svg+xml');
+}
+
+function download(name, text, type = 'text/plain'){
+  const url = URL.createObjectURL(new Blob([text], {type: `${type};charset=utf-8`}));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportButtons(){
+  const context = () => ({
+    version: VERSION,
+    conditions: tmConditions(settings()),
+    reference: reference ? {name: reference.name, sequences: reference.entries.length} : null,
+  });
+  const order = () => orderRows(results, {system, condition: $('condition').value,
+    includeCommon: !$('have-common').checked});
+  const files = [
+    () => ['primers.csv', toCsv(primerRows(results), PRIMER_COLUMNS)],
+    () => ['primers.tsv', toTsv(primerRows(results), PRIMER_COLUMNS)],
+    () => ['specificity.csv', specificityCsv(results)],
+    () => ['primers.fa', primerFasta(results)],
+    () => ['products.fa', productFasta(results)],
+    () => ['proteins.fa', proteinFasta(results)],
+    () => ['order.csv', toCsv(order(), ORDER_COLUMNS)],
+    () => ['project.json', projectJson(results, context())],
+  ];
+  $('export-buttons').innerHTML = TEXT.files
+    .map((name, i) => `<button type="button" class="tool-button" data-file="${i}">${name}</button>`).join('');
+  for (const b of $('export-buttons').querySelectorAll('[data-file]')){
+    b.addEventListener('click', () => download(...files[Number(b.dataset.file)]()));
+  }
+}
+
+/* ---------- wiring ---------- */
+
+const EXAMPLE = '>AT5G06760.1 AtLEA4-5\n'
+  + 'ATGCAGTCGATGAAAGAAACAGCTTCGAATATTGCAGCTTCTGCAAAATCTGGCATGGACAAAACCAAAGCTACCTTGGAG\n'
+  + 'GAAAAGGCGGAGAAGATGAAGACACGAGACCCTGTTCAGAAACAGATGGCTACACAGGTTAAAGAAGATAAGATCAATCAA\n'
+  + 'GCTGAGATGCAGAAGAGAGAAACGCGTCAGCACAACGCGGCCATGAAAGAAGCGGCTGGAGCCGGAACCGGTTTAGGTTTG\n'
+  + 'GGGACGGCCACTCACTCGACCACTGGACAAGTCGGACACGGCACTGGGACACATCAGATGTCGGCTCTGCCTGGTCACGGA\n'
+  + 'ACGGGACAACTGACCGACCGCGTTGTGGAGGGCACGGCTGTGACCGACCCGATTGGAAGGAACACTGGAACTGGTCGGACA\n'
+  + 'ACCGCTCATAACACTCACGTTGGTGGTGGTGGTGCCACCGGGTACGGAACCGGCGGGGGATATACTGGATAA\n';
+
+$('targets').addEventListener('input', showTargets);
+$('run').addEventListener('click', run);
+$('stop').addEventListener('click', () => { stopped = true; });
+$('sample').addEventListener('click', () => { $('targets').value = EXAMPLE; showTargets(); });
+$('clear').addEventListener('click', () => {
+  $('targets').value = ''; results = []; showTargets(); render();
+});
+$('have-common').addEventListener('change', exportButtons);
+$('mode').addEventListener('change', () => {
+  const custom = $('mode').value !== 'full';
+  $('from').disabled = !custom;
+  $('to').disabled = !custom;
+});
+
+$('file').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) file.text().then(text => { $('targets').value = text; showTargets(); });
+});
+$('ref-file').addEventListener('change', e => e.target.files[0] && loadReference(e.target.files[0]));
+$('ref-clear').addEventListener('click', () => {
+  reference = null;
+  $('ref-file').value = '';
+  $('ref-status').textContent = TEXT.noReference;
+});
+
+// The citation carries the date the tool was used.
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+for (const span of root.querySelectorAll('[data-today]')) span.textContent = today;
+for (const button of root.querySelectorAll('[data-copy^="cf-cite"]')){
+  button.addEventListener('click', () => {
+    const p = document.getElementById(button.dataset.copy);
+    navigator.clipboard?.writeText(p.dataset.citation + (en ? ` (accessed ${today})` : `（参照 ${today}）`));
+  });
+}
+
+$('mode').dispatchEvent(new Event('change'));
+$('ref-status').textContent = TEXT.noReference;
+showTargets();
+render();

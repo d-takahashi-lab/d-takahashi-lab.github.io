@@ -3,6 +3,7 @@ import {VERSION as CELLSHAPE_VERSION} from '../lib/cellshape.js';
 import {VERSION as LEAFAREA_VERSION} from '../lib/leafarea.js';
 import {VERSION as TDNA_VERSION} from '../lib/tdna.js';
 import {VERSION as QPCR_VERSION} from '../lib/qpcr.js';
+import {VERSION as CELLFREE_VERSION} from '../lib/cellfree.js';
 // Research tools published on the site. Each tool has its own page at tools/<slug>/ in both languages.
 // Tool names are in English on both the Japanese and English pages, and used as they are for titles.
 // version and updated also appear in the tool's citation, so change them together with the tool.
@@ -22,8 +23,8 @@ export const toolGroups:ToolGroup[] = [
   key:'primer',
   name:'Primer Designers',
   summary:{
-   ja:'PCRのプライマーをPrimer3で設計するツール。',
-   en:'Tools that design primers for PCR with Primer3.',
+   ja:'PCRのプライマーを設計するツール。',
+   en:'Tools that design primers for PCR.',
   },
  },
 ];
@@ -81,6 +82,16 @@ export const tools:Tool[] = [
   },
   history:[
    {version:'1.0',date:'2026-12-06',ja:'公開',en:'First release'},
+  ],
+ },
+ {
+  slug:'cellfree', name:'Cell-Free Primer Designer', group:'primer', version:CELLFREE_VERSION, updated:'2026-12-06',
+  summary:{
+   ja:'コムギ胚芽無細胞タンパク質合成系の発現鋳型を、クローニングを介さず2段階のPCR（split PCR法）で作るためのプライマーを設計します。コード配列を入れると、1st PCRの遺伝子特異的プライマー、2nd PCRの共通プライマー、でき上がる鋳型とタンパク質の配列を示し、参照配列に対してほかの配列も増やさないかを調べます。ベータ版です。',
+   en:'Design the primers that make an expression template for wheat germ cell-free protein synthesis by two rounds of PCR (the split PCR method), without cloning. From a coding sequence it gives the gene-specific primers of the 1st PCR, the common primers of the 2nd PCR, the template and the protein it encodes, and checks what else the primers would amplify in a reference. Beta version.',
+  },
+  history:[
+   {version:'0.9',date:'2026-12-06',ja:'公開（ベータ版）',en:'First release (beta)'},
   ],
  },
 ];

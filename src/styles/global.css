@@ -2353,6 +2353,95 @@ footer {
 }
 
 
+/* Cell-Free Primer Designer. The result of a design is a judgement (PASS / WARNING / FAIL), so it is
+   set as a small outlined word rather than a colour alone. */
+.cf-warning {
+  margin-top: var(--space-4);
+  padding-left: var(--space-4);
+  border-left: 2px solid #b5452a;
+  font-size: var(--text-meta);
+  color: var(--body);
+}
+
+.cf-grade {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  font-size: var(--text-meta);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.cf-grade.is-pass {
+  color: var(--muted);
+}
+
+.cf-grade.is-warning {
+  color: #b5452a;
+}
+
+.cf-grade.is-fail {
+  color: #fff;
+  background: #b5452a;
+  border-color: #b5452a;
+}
+
+.cf-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: baseline;
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-meta);
+}
+
+.cf-counts:empty {
+  display: none;
+}
+
+.cf-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.cf-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cf-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+}
+
+.cf-seq {
+  font-family: Menlo, Consolas, monospace;
+  font-size: var(--text-meta);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.cf-align {
+  margin: 0;
+  font-family: Menlo, Consolas, monospace;
+  font-size: var(--text-meta);
+  line-height: 1.4;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.cf-align .cf-mm {
+  color: #b5452a;
+  font-weight: 600;
+}
+
+
 /* Breakpoints. 1100px is the single header breakpoint, so the English name and the menu never compete for space. */
 @media (max-width: 1100px) {
   .header-actions {
