@@ -1,0 +1,240 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageHeading from '../PageHeading.astro';
+import {tools,toolUrlBase} from '../../data/tools';
+import {choose,pageUrl,type Language} from '../../lib/i18n';
+import {DEFAULTS,SEARCH_DEFAULTS,CDNA_FILES} from '../../lib/qpcr.js';
+import {PRIMER3_VERSION} from '../../lib/primer3.js';
+interface Props{lang?:Language;}
+const {lang='ja'}=Astro.props;
+const en=lang==='en',t=(ja:string,english:string)=>choose(lang,ja,english);
+const tool=tools.find(x=>x.slug==='qpcr')!;
+const year=tool.updated.slice(0,4);
+// Citations always point at the public domain, also in local builds.
+const url=toolUrlBase+pageUrl('tools/qpcr',lang);
+const citationEn=`Takahashi D (${year}) qPCR Primer Designer, version ${tool.version}. Laboratory of Stress and Adaptation Biology, Saitama University. ${url}`;
+const citationJa=`高橋大輔 (${year}) qPCR Primer Designer, バージョン ${tool.version}. 埼玉大学 生命適応科学研究室. ${url}`;
+const d=DEFAULTS, q=SEARCH_DEFAULTS;
+---
+<Layout lang={lang} title={tool.name} current="tools" alternateSlug="tools/qpcr" description={tool.summary[lang]}>
+ <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`}/>
+ <div class="tool-page" id="qpcr" data-version={tool.version} data-url={url}>
+ <section class="section tool-intro">
+  <p class="page-intro">{t('定量PCR（qPCR）用のプライマーをPrimer3で設計するツールです。シロイヌナズナは遺伝子のIDか名前を入れるだけで、Ensemblから転写産物の配列とエキソンの構造を取り寄せ、イントロンをはさむ位置にプライマーを置けます。設計したプライマーが、ほかの遺伝子も増やしてしまわないかも調べます（Primer-BLASTと同じ考え方で、お使いのブラウザの中でPCRを模擬します）。条件の初期値は、この研究室でPrimer-BLASTを使うときの設定に合わせてあります。','This tool designs primers for quantitative PCR (qPCR) with Primer3. For Arabidopsis, enter a gene ID or name: the transcript sequence and its exon structure are fetched from Ensembl, so primers can be placed across an intron. It also checks what else the primers would amplify — the idea behind Primer-BLAST, with the PCR simulated in your browser. The default conditions are those used with Primer-BLAST in this laboratory.')}</p>
+  <p class="body-note">{t('計算はすべてお使いのブラウザの中で行います。貼り付けた配列はどこにも送信されません。シロイヌナズナの配列を取り寄せるときだけ、遺伝子のIDをEnsemblに送ります。','All calculations run in your browser, and sequences you paste are never uploaded. Only when fetching an Arabidopsis sequence is the gene ID sent to Ensembl.')}</p>
+ </section>
+
+ <section class="section tool-section" id="calculator" aria-label={t('設計','Design')}>
+  <div class="tool-grid">
+   <div class="tool-form">
+    <fieldset class="tool-options pd-first">
+     <legend>{t('配列','Sequence')}</legend>
+     <label><input type="radio" name="qpcr-source" value="ath" checked/><span>{t('シロイヌナズナ（遺伝子のIDまたは名前）','Arabidopsis (gene ID or name)')}</span></label>
+     <label><input type="radio" name="qpcr-source" value="fasta"/><span>{t('配列を貼り付ける（どの生物でも）','Paste a sequence (any species)')}</span></label>
+    </fieldset>
+    <div id="qpcr-ath">
+     <div class="cs-pair">
+      <label class="tool-label" for="qpcr-gene">{t('遺伝子のIDまたは名前','Gene ID or name')}</label>
+      <input type="text" id="qpcr-gene" class="cs-input" spellcheck="false" autocomplete="off" placeholder="AT2G33600 / CRL2"/>
+     </div>
+     <div class="cs-pair" id="qpcr-transcript-box" hidden>
+      <label class="tool-label" for="qpcr-transcript" id="qpcr-transcript-label">{t('転写産物','Transcript')}</label>
+      <select id="qpcr-transcript" class="cs-select"></select>
+     </div>
+    </div>
+    <div id="qpcr-fasta-box" hidden>
+     <label class="tool-label" for="qpcr-fasta">{t('cDNA（mRNA）の配列。FASTA形式でも配列だけでも構いません','cDNA (mRNA) sequence, in FASTA format or as bare sequence')}</label>
+     <textarea id="qpcr-fasta" class="tool-data pd-seq" spellcheck="false" placeholder={'>gene\nATGGCTTCAACT…'}></textarea>
+     <div class="tool-buttons pd-small">
+      <label class="tool-button cs-file">{t('ファイルを読み込む','Open a file')}<input type="file" id="qpcr-file" accept=".fa,.fasta,.fna,.fas,.txt,.seq"/></label>
+     </div>
+     <p class="cs-note pd-after">{t('貼り付けた配列にはエキソンの区切りがないため、「イントロンをはさむ」条件は使えません。区切りの位置が分かる場合は、下の「エキソンの区切り」に入れてください。','A pasted sequence carries no exon structure, so the intron options cannot be used. If you know where the exons end, enter the positions under “Exon junctions” below.')}</p>
+     <div class="cs-pair">
+      <label class="tool-label" for="qpcr-junctions">{t('エキソンの区切り（各エキソンの最後の塩基の位置。例：120 305 480）','Exon junctions (position of the last base of each exon, e.g. 120 305 480)')}</label>
+      <input type="text" id="qpcr-junctions" class="cs-input" spellcheck="false" autocomplete="off" placeholder="120 305 480"/>
+     </div>
+    </div>
+
+    <div class="cs-pair">
+     <label class="tool-label" for="qpcr-junction">{t('イントロンの扱い（ゲノムDNAの混入対策）','Introns (to tell genomic DNA apart)')}</label>
+     <select id="qpcr-junction" class="cs-select">
+      <option value="flank">{t('増幅産物がイントロンをはさむ（既定）','The product spans an intron (default)')}</option>
+      <option value="span">{t('プライマーがエキソンの区切りをまたぐ','A primer lies across an exon junction')}</option>
+      <option value="any">{t('指定しない','No constraint')}</option>
+     </select>
+    </div>
+    <details class="tool-help">
+     <summary>{t('どちらを選ぶか','Which to choose')}</summary>
+     <p>{t('「イントロンをはさむ」を選ぶと、ゲノムDNAが混じっていても、そこからの産物はイントロンの分だけ長くなるか、増えません。融解曲線や電気泳動で見分けられます。最も確実で、ふつうはこちらで足ります。','With “spans an intron”, a product from contaminating genomic DNA is longer by the length of the intron, or does not form at all, so it can be told apart on a melting curve or a gel. This is the safest choice and usually enough.')}</p>
+     <p>{t('「エキソンの区切りをまたぐ」は、プライマー自体が区切りをまたぐので、ゲノムDNAからはほとんど増えません。ただし条件に合う場所が少なく、設計できないことがあります。','With “across an exon junction”, the primer itself straddles the junction, so genomic DNA gives almost no product. Fewer places satisfy this, so a design is not always possible.')}</p>
+     <p>{t('イントロンのない遺伝子（単一エキソン）では、どちらも使えません。「指定しない」を選び、RNAからDNaseでゲノムDNAを除いてお使いください。','Neither works for a gene without introns (a single exon). Choose “No constraint” and remove genomic DNA from the RNA with DNase.')}</p>
+    </details>
+
+    <fieldset class="tool-options">
+     <legend>{t('特異性を調べる参照配列','Reference sequences for the specificity check')}</legend>
+     <label><input type="radio" name="qpcr-reference" value="ensembl" checked/><span>{t('シロイヌナズナの全cDNA（Ensemblから取り寄せる）','All Arabidopsis cDNA (fetched from Ensembl)')}</span></label>
+     <label><input type="radio" name="qpcr-reference" value="fasta"/><span>{t('FASTAファイルを読み込む（どの生物でも）','Read a FASTA file (any species)')}</span></label>
+     <label><input type="radio" name="qpcr-reference" value="none"/><span>{t('調べない','Do not check')}</span></label>
+    </fieldset>
+    <div id="qpcr-ref-ensembl">
+     <div class="tool-buttons pd-small">
+      <button type="button" class="tool-button" id="qpcr-ref-load">{t('参照配列を読み込む','Load the reference')}</button>
+     </div>
+     <p class="cs-note pd-after">{t(`Ensembl Plantsから全cDNA（約${Math.round(CDNA_FILES[0].size/1024/1024)} MB）を一度だけ取り寄せ、お使いのブラウザに保存します。次回からは読み込み直す必要はありません。`,`The whole set of cDNA (about ${Math.round(CDNA_FILES[0].size/1024/1024)} MB) is fetched from Ensembl Plants once and kept in your browser, so it does not have to be fetched again.`)}</p>
+    </div>
+    <div id="qpcr-ref-fasta" hidden>
+     <div class="tool-buttons pd-small">
+      <label class="tool-button cs-file">{t('FASTAファイルを選ぶ','Choose a FASTA file')}<input type="file" id="qpcr-ref-file" accept=".fa,.fasta,.fna,.fas,.txt,.gz"/></label>
+     </div>
+     <p class="cs-note pd-after">{t('転写産物（cDNA）のFASTAをおすすめします。gzip（.gz）のままでも読み込めます。ゲノムのFASTAも使えますが、大きいと時間とメモリがかかります。','A transcript (cDNA) FASTA is recommended; gzip (.gz) files can be read as they are. A genome FASTA also works, but a large one takes time and memory.')}</p>
+    </div>
+    <p class="cs-note pd-ref" id="qpcr-ref-status" role="status"></p>
+    <div class="pd-progress" id="qpcr-ref-progress" hidden><div id="qpcr-ref-bar"></div></div>
+
+    <details class="tool-help">
+     <summary>{t('プライマーの条件','Primer conditions')}</summary>
+     <div class="pd-triple">
+      <span class="tool-label">{t('長さ (nt)','Length (nt)')}</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="qpcr-min-size" value={d.minSize} min="10" max="36"/></label>
+      <label>{t('最適','Opt')}<input type="number" class="cs-input" id="qpcr-opt-size" value={d.optSize} min="10" max="36"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="qpcr-max-size" value={d.maxSize} min="10" max="36"/></label>
+     </div>
+     <div class="pd-triple">
+      <span class="tool-label">Tm (℃)</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="qpcr-min-tm" value={d.minTm} step="0.1"/></label>
+      <label>{t('最適','Opt')}<input type="number" class="cs-input" id="qpcr-opt-tm" value={d.optTm} step="0.1"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="qpcr-max-tm" value={d.maxTm} step="0.1"/></label>
+     </div>
+     <div class="pd-triple">
+      <span class="tool-label">{t('GC含量 (%)・そのほか','GC content (%) and others')}</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="qpcr-min-gc" value={d.minGc} min="0" max="100"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="qpcr-max-gc" value={d.maxGc} min="0" max="100"/></label>
+      <label>{t('GCクランプ','GC clamp')}<input type="number" class="cs-input" id="qpcr-gc-clamp" value={d.gcClamp} min="0" max="5"/></label>
+      <label>{t('TmのF/R差','Tm difference')}<input type="number" class="cs-input" id="qpcr-tm-diff" value={d.maxTmDiff} min="0" max="20" step="0.1"/></label>
+      <label>{t('同じ塩基の連続','Same base in a row')}<input type="number" class="cs-input" id="qpcr-poly-x" value={d.maxPolyX} min="3" max="10"/></label>
+      <label>{t('候補の数','Candidates')}<input type="number" class="cs-input" id="qpcr-count" value={d.count} min="1" max="20"/></label>
+     </div>
+     <div class="pd-triple">
+      <span class="tool-label">{t('増幅産物の長さ (bp)','Product length (bp)')}</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="qpcr-min-product" value={d.minProduct} min="40"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="qpcr-max-product" value={d.maxProduct} min="40"/></label>
+     </div>
+     <div class="pd-triple">
+      <span class="tool-label">{t('増幅産物のTm (℃)','Product Tm (°C)')}</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="qpcr-product-min-tm" value={d.productMinTm} step="0.1"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="qpcr-product-max-tm" value={d.productMaxTm} step="0.1"/></label>
+     </div>
+     <p class="cs-note pd-after">{t(`初期値はPrimer-BLASTの設定に合わせています。自己相補性（8 / 3）、3′末端の安定性（${d.maxEndStability}）、3′末端5塩基のGC（${d.maxEndGc}個まで）、塩濃度（1価${d.monovalent} mM、2価${d.divalent} mM、dNTP ${d.dntp} mM、オリゴ${d.oligo} nM、SantaLucia 1998）は固定です。`,`The values above follow the Primer-BLAST settings. Self and pair complementarity (8 / 3), 3′ end stability (${d.maxEndStability}), G or C in the last 5 bases (at most ${d.maxEndGc}) and the salt conditions (${d.monovalent} mM monovalent, ${d.divalent} mM divalent, ${d.dntp} mM dNTP, ${d.oligo} nM oligo, SantaLucia 1998) are fixed.`)}</p>
+     <div class="tool-buttons pd-small"><button type="button" class="tool-button" id="qpcr-reset">{t('条件を初期値に戻す','Reset conditions')}</button></div>
+    </details>
+
+    <details class="tool-help">
+     <summary>{t('特異性の調べ方の条件','Conditions of the specificity check')}</summary>
+     <div class="pd-triple">
+      <span class="tool-label">{t('目的外の配列に必要なミスマッチ（Primer-BLASTと同じ考え方）','Mismatches an unintended sequence must have (as in Primer-BLAST)')}</span>
+      <label>{t('合計','Total')}<input type="number" class="cs-input" id="qpcr-min-mismatch" value={q.minMismatch} min="0" max="10"/></label>
+      <label>{t('うち3′端','In the 3′ end')}<input type="number" class="cs-input" id="qpcr-min-end-mismatch" value={q.minEndMismatch} min="0" max="5"/></label>
+      <label>{t('3′端の範囲 (nt)','3′ end (nt)')}<input type="number" class="cs-input" id="qpcr-end-window" value={q.endWindow} min="1" max="15"/></label>
+     </div>
+     <div class="pd-triple">
+      <span class="tool-label">{t('探し方','Searching')}</span>
+      <label>{t('結合しないとみなすミスマッチ','Ignore from')}<input type="number" class="cs-input" id="qpcr-ignore-mismatch" value={q.ignoreMismatch} min="1" max="12"/></label>
+      <label>{t('一致の種 (nt)','Seed (nt)')}<input type="number" class="cs-input" id="qpcr-seed" value={q.seed} min="6" max="14"/></label>
+      <label>{t('産物の最小 (bp)','Product min (bp)')}<input type="number" class="cs-input" id="qpcr-search-min" value={q.minProduct} min="20"/></label>
+      <label>{t('産物の最大 (bp)','Product max (bp)')}<input type="number" class="cs-input" id="qpcr-search-max" value={q.maxProduct} min="50"/></label>
+     </div>
+     <fieldset class="tool-options">
+      <label><input type="checkbox" id="qpcr-splice"/><span>{t('同じ遺伝子の別の転写産物（スプライスバリアント）も目的に含める','Count other transcripts of the same gene (splice variants) as intended')}</span></label>
+     </fieldset>
+     <p class="cs-note pd-after">{t(`Primer-BLASTと同じく、目的外の配列は「合計${q.minMismatch}個以上、うち3′端${q.endWindow}塩基に${q.minEndMismatch}個以上」のミスマッチがあれば増えないとみなします。両方のプライマーがこの条件を満たさない場所は「増える恐れ」として数え、そうした場所がない組を上に並べます。`,`As in Primer-BLAST, an unintended sequence is taken not to be amplified when a primer has at least ${q.minMismatch} mismatches to it, of which at least ${q.minEndMismatch} lie in the last ${q.endWindow} bases. A place where neither primer reaches that is counted as a risk, and pairs without any such place are listed first.`)}</p>
+     <p class="cs-note pd-after">{t('参照配列の中から、プライマーと「一致の種」の長さだけ完全に一致する場所を探し、そこからプライマー全体のミスマッチを数えます。種より2倍以上長いプライマーなら、ミスマッチ1つはどこにあっても見つかります。','Places that match a primer exactly over the length of the seed are found first, then mismatches are counted over the whole primer. For a primer at least twice the seed long, a single mismatch is found wherever it lies.')}</p>
+    </details>
+
+    <div class="tool-buttons">
+     <button type="button" class="tool-button primary" id="qpcr-run">{t('設計する','Design')}</button>
+     <button type="button" class="tool-button" id="qpcr-sample">{t('例で試す（CRL2）','Try an example (CRL2)')}</button>
+     <button type="button" class="tool-button" id="qpcr-clear">{t('消去','Clear')}</button>
+    </div>
+    <p class="tool-format" id="qpcr-format" aria-live="polite"></p>
+    <p class="tool-message" id="qpcr-message" role="status"></p>
+   </div>
+
+   <div class="tool-output">
+    <div class="tool-chart pd-map" id="qpcr-map"><p class="tool-empty pd-empty">{t('遺伝子のIDか配列を入れて「設計する」を押すと、ここにプライマーの位置が表示されます。','Enter a gene ID or a sequence, then press “Design” to see where the primers lie.')}</p></div>
+    <div class="tool-table" id="qpcr-table"></div>
+    <p class="cs-note pd-after" id="qpcr-note" hidden></p>
+    <div id="qpcr-spec"></div>
+    <div class="tool-buttons">
+     <button type="button" class="tool-button" id="qpcr-copy" disabled>{t('結果をコピー（Excelに貼れる形式）','Copy results (for Excel)')}</button>
+     <button type="button" class="tool-button" id="qpcr-svg" disabled>{t('図を保存（SVG）','Save map (SVG)')}</button>
+    </div>
+    <details class="tool-help">
+     <summary>{t('結果の見かた','Reading the results')}</summary>
+     <p>{t('表の行を選ぶと、その組の位置が図と特異性の欄に表示されます。「イントロン」の欄は、増幅産物の中にいくつエキソンの区切りが入るかです。1以上なら、ゲノムDNAからの産物はイントロンの分だけ長くなります。','Choose a row to show that pair on the map and in the specificity panel. The “Introns” column counts the exon junctions inside the product; one or more means a product from genomic DNA would be longer by the length of those introns.')}</p>
+     <p>{t('「ほかに増える配列」は、参照配列の中で両方のプライマーが向かい合って結合し、指定した長さの産物ができる場所です。同じ遺伝子の別の転写産物は「目的」に数えます。ミスマッチが少ないものほど実際に増えやすく、特に3′端のミスマッチは増幅を強く妨げます。','“Other sequences amplified” lists places in the reference where both primers bind facing each other and would give a product of the stated length. Other transcripts of the same gene count as on target. The fewer the mismatches the more likely the product, and a mismatch near the 3′ end is the most disruptive.')}</p>
+    </details>
+   </div>
+  </div>
+ </section>
+
+ <details class="section tool-section tool-fold" id="method">
+  <summary><h2>{t('計算方法','Method')}</h2></summary>
+  <p class="tool-prose">{t('論文の材料と方法に、次の説明を使えます。','You may use the following description in the methods section of a paper.')}</p>
+  {en
+   ?<p class="tool-prose">Primers for quantitative PCR were designed with qPCR Primer Designer version {tool.version} (Takahashi, {year}), which uses Primer3 version {PRIMER3_VERSION} (Untergasser et al., 2012) with the settings of Primer-BLAST (Ye et al., 2012). Primers were {d.minSize}–{d.maxSize} nt long with a melting temperature of {d.minTm}–{d.maxTm} °C (optimum {d.optTm} °C, at most {d.maxTmDiff} °C apart within a pair), a GC content of {d.minGc}–{d.maxGc}% and at most {d.maxPolyX} identical bases in a row, and gave a product of {d.minProduct}–{d.maxProduct} bp. Each product spanned at least one intron, so that a product from contaminating genomic DNA would be longer. Transcript sequences and exon structures were taken from Ensembl Plants (TAIR10, Araport11). The specificity of each pair was checked by simulating the PCR against all annotated cDNA of the species: a pair was accepted when every other sequence that both primers could amplify had at least {q.minMismatch} mismatches to one of them, including at least {q.minEndMismatch} within the {q.endWindow} bases at its 3′ end.</p>
+   :<p class="tool-prose">定量PCR用のプライマーは、qPCR Primer Designer バージョン{tool.version}（高橋, {year}）で設計した。このツールはPrimer3 バージョン{PRIMER3_VERSION}（Untergasser et al., 2012）を、Primer-BLAST（Ye et al., 2012）と同じ設定で用いる。プライマーの長さは{d.minSize}–{d.maxSize} nt、Tmは{d.minTm}–{d.maxTm} ℃（最適{d.optTm} ℃、組内の差は{d.maxTmDiff} ℃以内）、GC含量は{d.minGc}–{d.maxGc}%、同じ塩基の連続は{d.maxPolyX}個までとし、増幅産物は{d.minProduct}–{d.maxProduct} bpとした。増幅産物はいずれもイントロンを1つ以上はさむようにし、ゲノムDNAが混入した場合の産物が長くなるようにした。転写産物の配列とエキソンの構造はEnsembl Plants（TAIR10、Araport11）から取得した。各組の特異性は、その生物のすべてのcDNAに対してPCRを模擬して確かめ、両方のプライマーが増幅しうるほかの配列が、いずれかのプライマーに対して合計{q.minMismatch}個以上（うち3′端{q.endWindow}塩基に{q.minEndMismatch}個以上）のミスマッチを持つ組のみを採用した。</p>}
+  <p class="tool-prose">{t('条件を変えた場合は、その値に合わせて書き換えてください。','If you changed the conditions, adjust the description accordingly.')}</p>
+  <h3 class="pd-h3">{t('プライマーの選び方','How the primers are chosen')}</h3>
+  <p class="tool-prose">{t(`Primer3が、指定した長さ・Tm・GC含量・産物長の条件に合う組を、ペナルティの小さい順に返します。「プライマーがエキソンの区切りをまたぐ」を選んだ場合は、Primer3に区切りの位置を渡し、5′側に${d.junction5}塩基以上、3′側に${d.junction3}塩基以上かかる組だけを選ばせたうえで、3′側が${d.junctionMax3}塩基を超えるものを除きます（Primer-BLASTのMax 3′ matchにあたる処理で、Primer3にはこの上限がないためツール側で行います）。「増幅産物がイントロンをはさむ」（既定）を選んだ場合は、エキソンの区切りごとに、前側からフォワード、後側からリバースを選ぶよう範囲を指定します。`,`Primer3 returns the pairs that meet the length, Tm, GC content and product size conditions, ordered by its penalty. For “across an exon junction”, the junction positions are passed to Primer3, which keeps only primers overlapping a junction by at least ${d.junction5} bases on the 5′ side and ${d.junction3} on the 3′ side; pairs reaching more than ${d.junctionMax3} bases past the junction are then dropped (Primer-BLAST's “max 3′ match”, which Primer3 itself does not have). For “the product spans an intron” (the default), one allowed region per junction is given, with the forward primer before it and the reverse primer after it.`)}</p>
+  <p class="body-note">{t('初期値はこの研究室でPrimer-BLASTを使うときの設定に合わせてあります。ただし、Primer-BLASTのrepeat filterとlow complexity filter（繰り返し配列・単純な配列を避ける処理）は、BLASTのデータベースを使うため再現していません。','The defaults follow the Primer-BLAST settings used in this laboratory. Primer-BLAST’s repeat filter and low complexity filter are not reproduced, as they rely on BLAST databases.')}</p>
+  <h3 class="pd-h3">{t('特異性の調べ方','How specificity is checked')}</h3>
+  <p class="tool-prose">{t(`参照配列を1塩基1バイトの配列に変換し、プライマーと完全に一致する短い区間（既定では${q.seed}塩基）を手がかりに結合しそうな場所を探します。見つかった場所ごとにプライマー全体のミスマッチを数え、${q.ignoreMismatch}個以上のものは結合しないとみなします。同じ配列の中で、向かい合う2か所の距離が${q.minProduct}–${q.maxProduct} bpに入れば、そこが増える産物です。目的の配列以外でそうした産物ができ、どちらのプライマーも「合計${q.minMismatch}個以上、うち3′端${q.endWindow}塩基に${q.minEndMismatch}個以上」のミスマッチを持たない場合に「増える恐れ」と判定します。Primer-BLASTがBLASTで行うことを、ブラウザの中で直接行っています。`,`The reference is turned into one byte per base, and places that match a primer exactly over a short stretch (${q.seed} bases by default) are used as starting points. Mismatches are then counted over the whole primer, and a place with ${q.ignoreMismatch} or more is taken not to bind. Where two such places face each other ${q.minProduct}–${q.maxProduct} bp apart, a product would form. A product on anything but the intended sequence counts as a risk when neither primer has at least ${q.minMismatch} mismatches to it including ${q.minEndMismatch} in the last ${q.endWindow} bases. This is what Primer-BLAST does with BLAST, carried out directly in the browser.`)}</p>
+  <p class="body-note">{t('この方法は、BLASTのように配列の挿入や欠失を含む並び替えは行いません。手がかりとなる区間が完全に一致する必要があるため、プライマーの中央に多くのミスマッチが集まる場所は見落とすことがあります。結果は、与えた参照配列と設定した条件の範囲内のものです。参照配列に入っていない配列（未注釈の遺伝子、別の生物の混入、ゲノムの非転写領域）は調べられません。','This method does not align through insertions or deletions as BLAST does. Because the starting stretch must match exactly, a place where several mismatches fall in the middle of the primer can be missed. Results hold only within the reference given and the conditions set; sequences not in the reference (unannotated genes, other organisms, untranscribed parts of the genome) are not examined.')}</p>
+  <p class="body-note">{t('Primer3は、公開されているソースコード（バージョン2.6.1）を変更せずにWebAssemblyに変換して使っています。Primer3に付属するテスト入力34件で、通常のビルドと出力が完全に一致することを確認しています。','Primer3 is the unmodified source code of version 2.6.1 compiled to WebAssembly. Its output was checked to be identical to the ordinary build for the 34 test inputs that come with Primer3.')}</p>
+  <h3 class="pd-h3">{t('文献','References')}</h3>
+  <ul class="tool-prose pd-refs">
+   <li>Untergasser A, Cutcutache I, Koressaar T, Ye J, Faircloth BC, Remm M, Rozen SG (2012) Primer3—new capabilities and interfaces. Nucleic Acids Res 40: e115</li>
+   <li>Ye J, Coulouris G, Zaretskaya I, Cutcutache I, Rozen S, Madden TL (2012) Primer-BLAST: a tool to design target-specific primers for polymerase chain reaction. BMC Bioinformatics 13: 134</li>
+   <li>Yates AD, Allen J, Amode RM, et al. (2022) Ensembl Genomes 2022: an expanding genome resource for non-vertebrates. Nucleic Acids Res 50: D996–D1003</li>
+   <li>{t('配列と注釈','Sequences and annotation')}: Ensembl Plants. https://plants.ensembl.org/</li>
+  </ul>
+ </details>
+
+ <details class="section tool-section tool-fold" id="citation">
+  <summary><h2>{t('引用のしかた','How to cite')}</h2></summary>
+  <p class="tool-prose">{t('このツールで設計したプライマーを論文や発表に使う場合は、次のように引用してください。あわせてPrimer3（Untergasser et al., 2012）も引用してください。末尾の参照日は、お使いになった日付に置き換えてください。','If you use primers designed with this tool in a paper or presentation, please cite it as follows, together with Primer3 (Untergasser et al., 2012). Replace the access date with the date you used it.')}</p>
+  <div class="tool-citation">
+   <p id="qpcr-cite-en" lang="en" data-citation={citationEn}>{citationEn} (accessed <span data-today>{tool.updated}</span>)</p>
+   {!en&&<p id="qpcr-cite-ja" data-citation={citationJa}>{citationJa}（参照 <span data-today>{tool.updated}</span>）</p>}
+  </div>
+  <div class="tool-buttons">
+   <button type="button" class="tool-button" data-copy="qpcr-cite-en">{t('英語の引用文をコピー','Copy citation')}</button>
+   {!en&&<button type="button" class="tool-button" data-copy="qpcr-cite-ja">日本語の引用文をコピー</button>}
+  </div>
+  <p class="body-note">{t('コピーした結果にも、設計に使ったバージョンと条件が記録されます。','Copied results also record the version and conditions used.')}</p>
+ </details>
+
+ <details class="section tool-section tool-fold" id="disclaimer">
+  <summary><h2>{t('免責事項','Disclaimer')}</h2></summary>
+  <p class="tool-prose">{t('このツールは研究の補助を目的として、現状のまま無償で提供しています。設計したプライマーが目的の配列だけを増幅することや、計算結果の正確性、特定の目的への適合性は保証しません。特異性の判定は、与えた参照配列と設定した条件の範囲内での結果であり、実際の増幅を保証するものではありません。融解曲線や電気泳動で単一の産物であることを確かめ、検量線で増幅効率を確かめてからお使いください。本ツールの利用によって生じたいかなる損害についても、作成者および埼玉大学 生命適応科学研究室は責任を負いません。ツールの内容は予告なく変更することがあります。','This tool is provided free of charge, as is, to support research. We make no warranty that the primers amplify only the intended sequence, nor as to the accuracy of the results or their fitness for any particular purpose. The specificity check holds only within the reference given and the conditions set, and does not guarantee what will amplify. Confirm a single product on a melting curve or a gel, and check the amplification efficiency with a standard curve, before relying on the primers. The author and the Laboratory of Stress and Adaptation Biology, Saitama University, accept no liability for any loss or damage arising from the use of this tool. The tool may change without notice.')}</p>
+  <p class="tool-prose">{t('Primer-BLASTはNCBI（米国国立生物工学情報センター）のツールです。このツールは条件の決め方と特異性の考え方をそれにならったもので、NCBIが提供・承認したものではなく、NCBIのサービスには接続しません。','Primer-BLAST is a tool of the NCBI. This tool follows its conditions and its way of judging specificity, but is neither provided nor endorsed by the NCBI, and does not connect to NCBI services.')}</p>
+  <p class="tool-prose">{t('配列と注釈は、お使いのブラウザがEnsembl（EMBL-EBI）の公開サーバーから直接取り寄せ、ブラウザの中にだけ保存します。このサイトが配列データを配布することはありません。利用にあたってはEMBL-EBIおよび元のデータ提供者（シロイヌナズナではTAIRとAraport）の定める条件に従ってください。','Sequences and annotation are fetched by your browser directly from the public servers of Ensembl (EMBL-EBI) and kept in your browser only; this site distributes no sequence data. Their use is subject to the terms of EMBL-EBI and of the original data providers (TAIR and Araport for Arabidopsis).')}</p>
+  <p class="tool-prose">{t('Primer3はGNU General Public License バージョン2で公開されており、このツールのコードも同じ条件で公開しています。ソースコードとライセンスは、','Primer3 is distributed under the GNU General Public License, version 2, and the code of this tool is released under the same terms. The source code and the licence are in ')}<a class="text-link" href="https://github.com/d-takahashi-lab/d-takahashi-lab.github.io">{t('サイトのリポジトリ','the site’s repository')}</a>{t('にあります。','.')}</p>
+ </details>
+
+ <details class="section tool-section tool-fold" id="history">
+  <summary><h2>{t('更新履歴','Changelog')}</h2></summary>
+  <dl class="tool-history">
+   {tool.history.map(h=><div><dt>v{h.version}</dt><dd><time datetime={h.date}>{h.date.replaceAll('-','.')}</time>　{en?h.en:h.ja}</dd></div>)}
+  </dl>
+ </details>
+
+ <section class="section tool-section tool-footer">
+  <a class="text-link" href={pageUrl('tools',lang)}>{t('ツール一覧','All tools')} →</a>
+ </section>
+ </div>
+</Layout>
+<script>
+ import '../../lib/qpcr-page.js';
+ import '../../lib/tool-folds.js';
+</script>

@@ -2,6 +2,7 @@ import {VERSION as LT50_VERSION} from '../lib/lt50.js';
 import {VERSION as CELLSHAPE_VERSION} from '../lib/cellshape.js';
 import {VERSION as LEAFAREA_VERSION} from '../lib/leafarea.js';
 import {VERSION as TDNA_VERSION} from '../lib/tdna.js';
+import {VERSION as QPCR_VERSION} from '../lib/qpcr.js';
 // Research tools published on the site. Each tool has its own page at tools/<slug>/ in both languages.
 // Tool names are in English on both the Japanese and English pages, and used as they are for titles.
 // version and updated also appear in the tool's citation, so change them together with the tool.
@@ -51,6 +52,16 @@ export const tools:Tool[] = [
   summary:{
    ja:'T-DNA挿入変異体（SALK・SAIL・GABI-Katなど）のジェノタイピング用プライマー（LP・RP）を、Primer3で設計します。シロイヌナズナはAGIコードや染色体上の位置から、ほかの生物はFASTAの配列から設計でき、フランキング配列を貼り付けると挿入位置と向きを自動で求めます。野生型とT-DNAのバンドの大きさも示します。',
    en:'Design primers (LP and RP) with Primer3 for genotyping T-DNA insertion lines such as SALK, SAIL and GABI-Kat. Start from an AGI code or a chromosome position for Arabidopsis, or from a FASTA sequence for any species; paste the flanking sequence to find the insertion site and its direction automatically. The sizes of the wild-type and T-DNA bands are shown.',
+  },
+  history:[
+   {version:'1.0',date:'2026-12-06',ja:'公開',en:'First release'},
+  ],
+ },
+ {
+  slug:'qpcr', name:'qPCR Primer Designer', version:QPCR_VERSION, updated:'2026-12-06',
+  summary:{
+   ja:'定量PCR（qPCR）用のプライマーをPrimer3で設計します。シロイヌナズナは遺伝子のIDか名前だけで、Ensemblから転写産物の配列とエキソンの構造を取り寄せ、イントロンをはさむ位置に設計できます。設計したプライマーがほかの遺伝子も増やさないかを、ブラウザの中でPCRを模擬して調べます。',
+   en:'Design primers for quantitative PCR with Primer3. For Arabidopsis, a gene ID or name is enough: the transcript sequence and its exon structure come from Ensembl, so the product can be made to span an intron. What else the primers would amplify is checked by simulating the PCR in your browser.',
   },
   history:[
    {version:'1.0',date:'2026-12-06',ja:'公開',en:'First release'},

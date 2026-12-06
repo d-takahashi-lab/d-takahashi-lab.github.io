@@ -2174,7 +2174,7 @@ footer {
   cursor: pointer;
 }
 
-/* Tools: primer design (T-DNA Primer Designer) */
+/* Tools: primer design (T-DNA Primer Designer, qPCR Primer Designer) */
 .pd-first {
   margin-top: 0;
 }
@@ -2275,6 +2275,40 @@ footer {
 .pd-refs li + li {
   margin-top: var(--space-2);
 }
+
+.pd-ref {
+  margin-top: var(--space-3);
+}
+
+.pd-progress {
+  margin-top: var(--space-2);
+  height: 4px;
+  background: var(--surface);
+}
+
+.pd-progress > div {
+  height: 100%;
+  width: 0;
+  background: var(--ink);
+}
+
+.pd-spec {
+  font-size: var(--text-meta);
+}
+
+.pd-spec td,
+.pd-spec th {
+  vertical-align: middle;
+}
+
+.pd-spec tr.is-risk {
+  background: var(--surface);
+}
+
+.pd-spec tr.is-risk td:last-child {
+  color: #b5452a;
+}
+
 
 /* Breakpoints. 1100px is the single header breakpoint, so the English name and the menu never compete for space. */
 @media (max-width: 1100px) {
@@ -2520,6 +2554,14 @@ footer {
   }
   .tool-list .tool-version br {
     display: none;
+  }
+  /* Long labels (3′端のミスマッチ, Same base in a row) need the room on a narrow screen. */
+  .pd-triple,
+  .pd-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pd-triple label {
+    overflow-wrap: anywhere;
   }
 }
 
