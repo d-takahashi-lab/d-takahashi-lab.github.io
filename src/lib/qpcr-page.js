@@ -208,9 +208,16 @@ function openDb(){
     request.onerror = () => reject(request.error);
   });
 }
+/* Some browsers (private windows, tight privacy settings) never settle an IndexedDB request. Waiting
+   for one would leave the page looking stuck, so a request that has not answered in a few seconds is
+   given up on and the reference is simply loaded again. */
+const WAIT = 5000;
+const inTime = promise => Promise.race([promise, new Promise(r => setTimeout(() => r(null), WAIT))]);
+
 async function kept(key){
   try {
-    const db = await openDb();
+    const db = await inTime(openDb());
+    if (!db) return null;
     return await new Promise((resolve, reject) => {
       const request = db.transaction(STORE).objectStore(STORE).get(key);
       request.onsuccess = () => resolve(request.result || null);
@@ -220,7 +227,8 @@ async function kept(key){
 }
 async function keep(key, value){
   try {
-    const db = await openDb();
+    const db = await inTime(openDb());
+    if (!db) return false;
     await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE, 'readwrite');
       const request = transaction.objectStore(STORE).put(value, key);
