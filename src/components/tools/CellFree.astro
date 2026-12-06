@@ -29,10 +29,10 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
   <div class="tool-grid">
    <div class="tool-form">
     <label class="tool-label" for="cf-targets">{t('コード配列（CDS）。配列だけでも、FASTAでも、複数のFASTAでも構いません','Coding sequence (CDS): a bare sequence, FASTA, or multi-FASTA')}</label>
-    <textarea id="cf-targets" class="tool-data pd-seq" spellcheck="false" placeholder={'>AT5G06760.1\nATGCAGTCGATGAAAGAAACAGCT…'}></textarea>
+    <textarea id="cf-targets" class="tool-data pd-seq" spellcheck="false" placeholder={'>AT3G04120.1\nATGGCTGACAAGAAGATTAGGATC…'}></textarea>
     <div class="tool-buttons pd-small">
      <label class="tool-button cs-file">{t('ファイルを読み込む','Open a file')}<input type="file" id="cf-file" accept=".fa,.fasta,.fna,.fas,.txt,.seq"/></label>
-     <button type="button" class="tool-button" id="cf-sample">{t('例で試す（AtLEA4-5）','Try an example (AtLEA4-5)')}</button>
+     <button type="button" class="tool-button" id="cf-sample">{t('例で試す（GAPDH）','Try an example (GAPDH)')}</button>
      <button type="button" class="tool-button" id="cf-clear">{t('消去','Clear')}</button>
     </div>
     <div id="cf-targets-read" class="pd-after"></div>
