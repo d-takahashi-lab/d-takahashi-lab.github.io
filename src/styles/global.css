@@ -66,6 +66,10 @@ html {
 
 body {
   margin: 0;
+  /* Never leave line-height at "normal": its size depends on the font, so the Japanese fallback font would
+     make lines taller than in English and move the rules below when switching JP/EN. 1.5 is what "normal"
+     gives for the Japanese font, so Japanese pages look as before. */
+  line-height: var(--leading-title);
 }
 
 main {
@@ -1132,6 +1136,11 @@ html[lang=en] .alumni-year li {
   align-items: baseline;
 }
 
+/* The rules of the facts sit beside (or, on phones, below) this short text: same line height in both languages. */
+.inquiry-section .body-text {
+  line-height: 2;
+}
+
 .contact-facts {
   margin: 0;
 }
@@ -1318,6 +1327,11 @@ footer {
 .tool-index .page-intro,
 .tool-intro .page-intro {
   margin-top: 0;
+}
+
+/* The list's rule sits right under this short text: same line height in both languages, so it does not move. */
+.tool-index .page-intro {
+  line-height: 2;
 }
 
 .tool-list {
@@ -2300,6 +2314,12 @@ footer {
   }
   .identity-affiliation {
     font-size: 10px;
+    line-height: 14px;
+  }
+  /* Fixed line heights (those of Japanese) so the header is the same height in both languages, as on wider screens. */
+  .identity-name,
+  .identity-name-compact {
+    line-height: 21px;
   }
   .header-actions {
     gap: var(--space-4);
