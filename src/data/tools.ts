@@ -14,12 +14,13 @@ export interface Tool {
  history:{version:string;date:string;ja:string;en:string}[];
 }
 
-export interface ToolGroup { key:string; name:{ja:string;en:string}; summary:{ja:string;en:string}; }
+// Group names, like the tool names, are in English on both language versions.
+export interface ToolGroup { key:string; name:string; summary:{ja:string;en:string}; }
 
 export const toolGroups:ToolGroup[] = [
  {
   key:'primer',
-  name:{ja:'プライマー設計', en:'Primer design'},
+  name:'Primer Designers',
   summary:{
    ja:'PCRのプライマーをPrimer3で設計するツール。',
    en:'Tools that design primers for PCR with Primer3.',

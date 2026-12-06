@@ -17,7 +17,7 @@ const t=(ja:string,english:string)=>choose(lang,ja,english);
     <p class="tool-version">v{tool.version}<br/><time datetime={tool.updated}>{tool.updated.replaceAll('-','.')}</time></p>
    </article>)}
    {toolGroups.map(group=><details class="tool-group">
-    <summary><div><h3>{group.name[lang]}</h3><p>{group.summary[lang]}</p></div></summary>
+    <summary><div><h3>{group.name}</h3><p>{group.summary[lang]}</p></div></summary>
     <div class="tool-sublist">
      {tools.filter(tool=>tool.group===group.key).map(tool=><article>
       <div><h3><a href={pageUrl(`tools/${tool.slug}`,lang)}>{tool.name}</a></h3><p>{tool.summary[lang]}</p></div>
