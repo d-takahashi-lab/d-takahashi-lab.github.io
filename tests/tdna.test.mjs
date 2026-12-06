@@ -42,8 +42,11 @@ const vectorBefore = base => VECTOR + (base === 'A' ? 'C' : 'A');
 test('sequences: reverse complement, cleaning and FASTA', () => {
   assert.equal(reverseComplement('AACGTN'), 'NACGTT');
   assert.deepEqual(cleanSequence('acg t\n12 RYu*-x'), {sequence: 'ACGTNNT', dropped: 1});
-  assert.deepEqual(parseFasta('>a desc\nACGT\nac\n>b\n\nGG\n'), [{name: 'a desc', sequence: 'ACGTAC'}, {name: 'b', sequence: 'GG'}]);
-  assert.deepEqual(parseFasta('ACGT\nTT'), [{name: '', sequence: 'ACGTTT'}]);
+  // parseFasta also reports how much was thrown away; only the name and the sequence matter here
+  const records = r => r.map(({name, sequence}) => ({name, sequence}));
+  assert.deepEqual(records(parseFasta('>a desc\nACGT\nac\n>b\n\nGG\n')), [{name: 'a desc', sequence: 'ACGTAC'}, {name: 'b', sequence: 'GG'}]);
+  assert.deepEqual(records(parseFasta('ACGT\nTT')), [{name: '', sequence: 'ACGTTT'}]);
+  assert.deepEqual(parseFasta('>x\nACGRT')[0], {name: 'x', sequence: 'ACGNT', dropped: 0, ambiguous: 1});
 });
 
 test('FST on the plus strand: site is its first plant base, RP side to the right', () => {
