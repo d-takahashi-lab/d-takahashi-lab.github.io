@@ -5,16 +5,18 @@ import {VERSION} from './cellfree.js';
 
 /* ---------- the map ---------- */
 
+/* The site is black and grey, so the parts are told apart by how dark they are, not by hue. The order
+   below is the order they appear in the template, and no two neighbours share a value. */
 const COLOURS = {
-  SPU: '#9aa0a6',
-  "5' regulatory region (SP6 promoter and E01)": '#5f6368',
-  'forward tail': '#5f6368',
-  'start codon': '#1a73e8',
-  'added ATG': '#1a73e8',
-  CDS: '#202124',
-  His6: '#8e24aa',
-  stop: '#c5221f',
-  "short 3'-UTR": '#188038',
+  SPU: '#b4b4b4',
+  "5' regulatory region (SP6 promoter and E01)": '#8a8a8a',
+  'forward tail': '#b4b4b4',
+  'start codon': '#555555',
+  'added ATG': '#555555',
+  CDS: '#111111',
+  His6: '#6e6e6e',
+  stop: '#555555',
+  "short 3'-UTR": '#9e9e9e',
 };
 
 export const partColour = name => COLOURS[name] || '#767676';

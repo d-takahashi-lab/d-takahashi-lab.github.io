@@ -9,7 +9,7 @@ import {referenceBuilder, packReference, unpackReference, SEARCH_DEFAULTS} from 
 import {CDNA_FILES} from './ensembl.js';
 import {designTarget} from './cellfree-specificity.js';
 import {
-  templateMap, sequenceParts, toCsv, toTsv, primerRows, PRIMER_COLUMNS, orderRows, ORDER_COLUMNS,
+  templateMap, sequenceParts, toCsv, primerRows, PRIMER_COLUMNS, orderRows, ORDER_COLUMNS,
   projectJson, primerFasta, productFasta, proteinFasta, specificityCsv,
 } from './cellfree-output.js';
 import {tmConditions} from './tm.js';
@@ -39,17 +39,18 @@ const TEXT = en ? {
     `${name}: ${num(seqs)} sequences, ${num(bases)} bases. Cross-amplification will be checked against this.`,
   notChecked: 'specificity not evaluated',
   checkedAgainst: name => `checked against ${name}`,
-  columns: ['ID', 'Result', 'Forward (5′→3′)', 'Reverse (5′→3′)', 'Tm F/R', 'Template', 'Other products', 'Notes'],
+  columns: ['ID', 'Result', 'Tm F/R', 'Expressed', 'Template', 'Other products', 'Notes'],
   targetColumns: ['ID', 'CDS', 'Protein', 'GC', 'Start / stop', ''],
-  expressed: (aa, tagged) => `${aa} aa expressed, ${tagged} aa with the tag`,
   primerHead: ['', 'Sequence (5′→3′)', 'Full', 'Annealing part', 'Length', 'Tm', 'GC', 'Structure score'],
-  forward: 'Forward', reverse: 'Reverse', secondPcr: '2nd PCR',
+  forward: 'Forward', reverse: 'Reverse', secondPcr: 'Common primers of the 2nd PCR',
   primers: 'Primers', checks: 'Checks', specificity: 'Specificity',
   templateOf: (condition, bp) => `Expression template (condition ${condition}, ${num(bp)} bp)`,
-  ok: protein => `The template reads as it should: ${protein}… + His₆ + stop.`,
+  ok: (protein, aa) => `The template reads as it should: ${protein}… + His₆ + stop (${aa} aa in all).`,
   problems: list => `Problems: ${list}`,
   differs: 'Conditions A and B would not give the same protein.',
   notEvaluated: 'Specificity not evaluated: no reference was supplied.',
+  advice: 'No length of primer keeps this region to itself in the reference given. The ends of the '
+    + 'region cannot be moved, so consider a pre-PCR to enrich the template, or synthetic DNA.',
   specific: 'Nothing else in the reference is amplified.',
   notSpecific: n => `${n} other sequence(s) in the reference would be amplified.`,
   searched: s => `${num(s.sequences)} sequences searched; at most ${s.settings.maxMismatches} mismatches `
@@ -92,17 +93,18 @@ const TEXT = en ? {
     `${name}：${num(seqs)}本、${num(bases)}塩基。この配列に対して交差増幅を調べます。`,
   notChecked: '特異性は調べていません',
   checkedAgainst: name => `${name}に対して確認`,
-  columns: ['ID', '判定', 'フォワード (5′→3′)', 'リバース (5′→3′)', 'Tm F/R', '鋳型', 'ほかに増える配列', '備考'],
+  columns: ['ID', '判定', 'Tm F/R', '発現する領域', '鋳型', 'ほかに増える配列', '備考'],
   targetColumns: ['ID', 'CDS', 'タンパク質', 'GC', '開始 / 終止', ''],
-  expressed: (aa, tagged) => `発現する領域は${aa}アミノ酸、タグを含めて${tagged}アミノ酸`,
   primerHead: ['', '配列 (5′→3′)', '全長', '結合する部分', '長さ', 'Tm', 'GC', '構造スコア'],
-  forward: 'フォワード', reverse: 'リバース', secondPcr: '2nd PCR',
+  forward: 'フォワード', reverse: 'リバース', secondPcr: '2nd PCRの共通プライマー',
   primers: 'プライマー', checks: '確認', specificity: '特異性',
   templateOf: (condition, bp) => `発現鋳型（条件${condition}、${num(bp)} bp）`,
-  ok: protein => `鋳型は意図どおりに読まれます：${protein}… + His₆ + 終止コドン。`,
+  ok: (protein, aa) => `鋳型は意図どおりに読まれます：${protein}… + His₆ + 終止コドン（全${aa}アミノ酸）。`,
   problems: list => `問題：${list}`,
   differs: '条件Aと条件Bで、できるタンパク質が一致しません。',
   notEvaluated: '参照配列がないため、特異性は調べていません。',
+  advice: 'プライマーの長さを変えても、この領域だけを増やすことはできませんでした。領域の両端は動かせないため、'
+    + 'Pre-PCRで鋳型を濃縮するか、合成DNAを使うことを検討してください。',
   specific: '参照配列の中で、ほかに増える配列はありません。',
   notSpecific: n => `参照配列の中に、ほかに増えてしまう配列が${n}本あります。`,
   searched: s => `${num(s.sequences)}本を探索。プライマー1本あたりミスマッチ${s.settings.maxMismatches}個まで`
@@ -438,15 +440,14 @@ function render(){
 
   const rows = results.map((r, i) => {
     if (r.error) return `<tr data-i="${i}"><td class="pd-mono">${escape(r.id)}</td>`
-      + `<td>${grade('FAIL')}</td><td colspan="6">${escape(r.error)}</td></tr>`;
+      + `<td>${grade('FAIL')}</td><td colspan="5">${escape(r.error)}</td></tr>`;
     const off = r.specificity?.evaluated ? num(r.specificity.offTarget.length) : '—';
     const notes = (r.primers?.reasons || r.reasons || []).map(reason).join(TEXT.and);
     return `<tr data-i="${i}" class="${i === selected ? 'is-selected' : ''}">`
       + `<td class="pd-mono">${escape(r.id)}</td>`
       + `<td>${grade(r.grade)}</td>`
-      + `<td class="pd-mono">${escape(r.forwardPrimer.sequence)}</td>`
-      + `<td class="pd-mono">${escape(r.reversePrimer.sequence)}</td>`
       + `<td>${r.forwardPrimer.tm.toFixed(1)} / ${r.reversePrimer.tm.toFixed(1)}</td>`
+      + `<td>${num(r.region.protein.length)} aa</td>`
       + `<td>${num(r.template.length)} bp</td><td>${off}</td><td>${escape(notes)}</td></tr>`;
   }).join('');
   $('table').innerHTML = `<table><thead><tr>`
@@ -455,8 +456,9 @@ function render(){
   for (const tr of $('table').querySelectorAll('tbody tr')){
     tr.addEventListener('click', () => { selected = Number(tr.dataset.i); render(); });
   }
-  $('counts').innerHTML = GRADES.map(g => `<span>${grade(g)} ${counts[g] || 0}</span>`).join('')
-    + `<span>${reference ? TEXT.checkedAgainst(escape(reference.name)) : TEXT.notChecked}</span>`;
+  $('counts').innerHTML = (results.length > 1
+    ? GRADES.filter(g => counts[g]).map(g => `<span>${grade(g)} ${counts[g]}</span>`).join('') : '')
+    + (reference ? `<span>${TEXT.checkedAgainst(escape(reference.name))}</span>` : '');
   map();
   detail();
   exportButtons();
@@ -466,9 +468,8 @@ function render(){
 function map(){
   const r = results[selected];
   if (!r || r.error){ $('map').innerHTML = `<p class="tool-empty pd-empty">${TEXT.empty}</p>`; return; }
-  const legend = sequenceParts(r.template).map(p =>
-    `<span class="cf-key"><span class="cf-dot" style="background:${p.colour}"></span>`
-    + `${escape(p.name)} (${num(p.from)}–${num(p.to)})</span>`).join('');
+  const legend = sequenceParts(r.template)
+    .map(p => `<span class="cf-key">${escape(p.name)} ${num(p.from)}–${num(p.to)}</span>`).join('');
   $('map').innerHTML = templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer})
     + `<p class="cf-legend">${legend}</p>`;
 }
@@ -488,28 +489,29 @@ function detail(){
     + `<td>${p.self.any} / ${p.self.end} / ${p.hairpin}</td></tr>`;
   const u = r.universalReverse;
   box.innerHTML = `
-    <p class="cs-note">${escape(r.id)} — ${TEXT.expressed(r.region.protein.length, r.template.check.protein.length)}
-      ${r.advice ? `<br/><b>${escape(r.advice)}</b>` : ''}</p>
+    ${r.advice ? `<p class="cs-note">${TEXT.advice}</p>` : ''}
     <h3 class="pd-h3">${TEXT.primers}</h3>
     <div class="tool-table"><table><thead><tr>${TEXT.primerHead.map(h => `<th>${h}</th>`).join('')}</tr></thead>
-      <tbody>
-      ${primerRow(TEXT.forward, r.forwardPrimer)}
-      ${primerRow(TEXT.reverse, r.reversePrimer)}
-      <tr><td>${TEXT.secondPcr}</td><td class="pd-mono">${escape(system.secondPcrPrimers.SPU.sequence)}</td>
-        <td colspan="6">SPU</td></tr>
-      <tr><td></td><td class="pd-mono">${escape(system.secondPcrPrimers.deSP6E01.sequence)}</td>
-        <td colspan="6">deSP6E01</td></tr>
-      <tr><td></td><td class="pd-mono">${escape(u.sequence)}</td>
-        <td colspan="6">${escape(u.name)}</td></tr>
+      <tbody>${primerRow(TEXT.forward, r.forwardPrimer)}${primerRow(TEXT.reverse, r.reversePrimer)}</tbody>
+    </table></div>
+    <details class="tool-help">
+      <summary>${TEXT.secondPcr}</summary>
+      <div class="tool-table"><table><tbody>
+        ${[system.secondPcrPrimers.SPU, system.secondPcrPrimers.deSP6E01, u].map(o =>
+          `<tr><td>${escape(o.name)}</td><td class="pd-mono">${escape(o.sequence)}</td>`
+          + `<td>${o.sequence.length} nt</td></tr>`).join('')}
       </tbody></table></div>
+    </details>
     <h3 class="pd-h3">${TEXT.checks}</h3>
     <p class="cs-note">${r.template.check.ok
-      ? TEXT.ok(escape(r.template.check.protein.slice(0, 40)))
+      ? TEXT.ok(escape(r.template.check.protein.slice(0, 40)), r.template.check.protein.length)
       : TEXT.problems(escape(r.template.check.problems.join(', ')))}
       ${r.sameProtein === false ? ` <b>${TEXT.differs}</b>` : ''}</p>
     ${specificityPanel(r)}
-    <h3 class="pd-h3">${TEXT.templateOf(escape(r.template.condition), r.template.length)}</h3>
-    <p class="cf-seq">${coloured}</p>`;
+    <details class="tool-help">
+      <summary>${TEXT.templateOf(escape(r.template.condition), r.template.length)}</summary>
+      <p class="cf-seq">${coloured}</p>
+    </details>`;
 }
 
 function specificityPanel(r){

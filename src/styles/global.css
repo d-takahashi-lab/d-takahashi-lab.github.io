@@ -2363,27 +2363,17 @@ footer {
   color: var(--body);
 }
 
+/* A judgement is a word, not a badge: the table is quiet enough to read without boxes of colour. */
 .cf-grade {
-  display: inline-block;
-  padding: 0 6px;
-  border: 1px solid currentColor;
   font-size: var(--text-meta);
   letter-spacing: 0.04em;
   white-space: nowrap;
-}
-
-.cf-grade.is-pass {
   color: var(--muted);
 }
 
-.cf-grade.is-warning {
-  color: #b5452a;
-}
-
+.cf-grade.is-warning,
 .cf-grade.is-fail {
-  color: #fff;
-  background: #b5452a;
-  border-color: #b5452a;
+  color: #b5452a;
 }
 
 .cf-counts {
@@ -2398,24 +2388,13 @@ footer {
 }
 
 .cf-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
   margin: var(--space-3) 0 0;
   font-size: var(--text-meta);
   color: var(--muted);
 }
 
-.cf-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.cf-dot {
-  width: 9px;
-  height: 9px;
-  flex: none;
+.cf-key + .cf-key::before {
+  content: '・';
 }
 
 .cf-seq {
@@ -2432,6 +2411,13 @@ footer {
   line-height: 1.4;
   white-space: pre;
   overflow-x: auto;
+}
+
+/* The row of an off-target product is marked in the margin, not by colouring the whole alignment.
+   An alignment reads from the left, whichever way the table sets its numbers. */
+.pd-spec .cf-align {
+  color: var(--body);
+  text-align: left;
 }
 
 .cf-align .cf-mm {
