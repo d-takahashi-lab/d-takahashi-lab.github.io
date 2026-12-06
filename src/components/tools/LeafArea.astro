@@ -22,10 +22,7 @@ const modes=[
 ];
 ---
 <Layout lang={lang} title={tool.name} current="tools" alternateSlug="tools/leafarea" description={tool.summary[lang]}>
- <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`} sections={[
-  {label:t('解析','Analysis'),href:'#analyzer'},{label:t('計算方法','Method'),href:'#method'},
-  {label:t('引用のしかた','How to cite'),href:'#citation'},{label:t('免責事項','Disclaimer'),href:'#disclaimer'},
- ]}/>
+ <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`}/>
  <div class="tool-page" id="la" data-version={tool.version} data-url={url}>
  <section class="section tool-intro">
   <p class="page-intro">{t('植物を上から撮影した写真から、株ごとの葉の面積（投影面積）を測るツールです。シャーレやポットなどの領域を囲むと、その中の緑色の部分を株ごとに色分けし、面積・凸包の面積・直径などを計算します。自動の結果はクリックで手直しできます。白や灰色など、緑ではない背景の写真を想定しています。','This tool measures the leaf area (projected area) of each plant in photographs taken from above. Outline a region such as a plate or a pot, and the green parts inside are coloured plant by plant; their area, convex hull area, diameter and other measures are calculated. The automatic result can be corrected with a few clicks. It is designed for photographs with a background that is not green, such as white or grey.')}</p>
@@ -191,8 +188,8 @@ const modes=[
   </details>
  </section>
 
- <section class="section tool-section" id="method">
-  <h2>{t('計算方法','Method')}</h2>
+ <details class="section tool-section tool-fold" id="method">
+  <summary><h2>{t('計算方法','Method')}</h2></summary>
   <p class="tool-prose">{t('論文の材料と方法に、次の説明を使えます。','You may use the following description in the methods section of a paper.')}</p>
   {en
    ?<p class="tool-prose">Projected leaf area was measured with Leaf Area Analyzer version {tool.version} (Takahashi, {year}) from photographs taken from above. The colour cast of the lighting was removed by dividing each channel by its median over the image, and the greenness of each pixel was expressed as (2G − R − B)/(R + G + B). Regions containing the plants were outlined manually. Within each region, pixels with a greenness of at least t, together with pixels connected to them with a greenness of at least t/2 or a brightness of at most [b] times the median brightness of the non-green pixels in the region (to include petioles and leaf margins that are hardly green), were taken as plant (t was set by Otsu’s method for each region [or: t = …]). Brightness was the mean of the three colour-corrected channels. Holes smaller than [a] mm² were filled, green parts closer than [d] mm to each other were assigned to the same plant, and plants smaller than [a] mm² were discarded. The detection was inspected and corrected manually. For each plant, the projected area, the perimeter, the area of the convex hull, compactness (area/convex hull area), the diameter (maximum Feret diameter) and the minimum width (minimum Feret diameter) were calculated.</p>
@@ -209,10 +206,10 @@ const modes=[
    <div><dt>{t('最小幅','Minimum width')}</dt><dd>{t('株を2本の平行線で挟んだときの最小の幅（最小フェレ径）','Narrowest width between two parallel lines enclosing the plant (minimum Feret diameter)')}</dd></div>
    <div><dt>{t('面積の合計','Total area')}</dt><dd>{t('領域の中の、結果に含めた株の面積の合計','Sum of the areas of the plants included in the results')}</dd></div>
   </dl>
- </section>
+ </details>
 
- <section class="section tool-section" id="citation">
-  <h2>{t('引用のしかた','How to cite')}</h2>
+ <details class="section tool-section tool-fold" id="citation">
+  <summary><h2>{t('引用のしかた','How to cite')}</h2></summary>
   <p class="tool-prose">{t('このツールで得た結果を論文や発表に使う場合は、次のように引用してください。末尾の参照日は、お使いになった日付に置き換えてください。','If you use results from this tool in a paper or presentation, please cite it as follows. Replace the access date with the date you used it.')}</p>
   <div class="tool-citation">
    <p id="la-cite-en" lang="en" data-citation={citationEn}>{citationEn} (accessed <span data-today>{tool.updated}</span>)</p>
@@ -223,18 +220,26 @@ const modes=[
    {!en&&<button type="button" class="tool-button" data-copy="la-cite-ja">日本語の引用文をコピー</button>}
   </div>
   <p class="body-note">{t('コピーした結果と保存したCSVにも、計算に使ったバージョンが記録されます。','Copied results and saved CSV files also record the version used.')}</p>
- </section>
+ </details>
 
- <section class="section tool-section" id="disclaimer">
-  <h2>{t('免責事項','Disclaimer')}</h2>
+ <details class="section tool-section tool-fold" id="disclaimer">
+  <summary><h2>{t('免責事項','Disclaimer')}</h2></summary>
   <p class="tool-prose">{t('このツールは研究の補助を目的として、現状のまま無償で提供しています。計算結果の正確性や、特定の目的への適合性は保証しません。自動の検出結果は必ず目で確かめ、必要に応じて手直ししてからお使いください。本ツールの利用によって生じたいかなる損害についても、作成者および埼玉大学 生命適応科学研究室は責任を負いません。ツールの内容は予告なく変更することがあります。','This tool is provided free of charge, as is, to support research. We make no warranty as to the accuracy of the results or their fitness for any particular purpose. Always inspect the automatic detection and correct it where needed before relying on the results. The author and the Laboratory of Stress and Adaptation Biology, Saitama University, accept no liability for any loss or damage arising from the use of this tool. The tool may change without notice.')}</p>
+ </details>
+
+ <details class="section tool-section tool-fold" id="history">
+  <summary><h2>{t('更新履歴','Changelog')}</h2></summary>
   <dl class="tool-history">
    {tool.history.map(h=><div><dt>v{h.version}</dt><dd><time datetime={h.date}>{h.date.replaceAll('-','.')}</time>　{en?h.en:h.ja}</dd></div>)}
   </dl>
+ </details>
+
+ <section class="section tool-section tool-footer">
   <a class="text-link" href={pageUrl('tools',lang)}>{t('ツール一覧','All tools')} →</a>
  </section>
  </div>
 </Layout>
 <script>
  import '../../lib/leafarea-page.js';
+ import '../../lib/tool-folds.js';
 </script>

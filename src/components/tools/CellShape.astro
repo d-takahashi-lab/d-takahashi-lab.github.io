@@ -28,10 +28,7 @@ const modes=[
 ];
 ---
 <Layout lang={lang} title={tool.name} current="tools" alternateSlug="tools/cellshape" description={tool.summary[lang]}>
- <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`} sections={[
-  {label:t('解析','Analysis'),href:'#analyzer'},{label:t('計算方法','Method'),href:'#method'},
-  {label:t('引用のしかた','How to cite'),href:'#citation'},{label:t('免責事項','Disclaimer'),href:'#disclaimer'},
- ]}/>
+ <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`}/>
  <div class="tool-page" id="cs" data-version={tool.version} data-url={url}>
  <section class="section tool-intro">
   <p class="page-intro">{t('葉・茎・根の切片などの顕微鏡画像から、細胞を一つずつ見分けて数え、形を測るツールです。表皮・柵状組織・皮層などの領域を囲んで名前を付けると、その中の細胞を自動で色分けして輪郭を描き、面積・長径と短径・円形度などを計算します。自動の結果はクリックで手直しできます。細胞壁が明るく写った画像（細胞壁の蛍光染色や自家蛍光など）を想定しています。','This tool finds, counts and measures individual cells in microscope images such as sections of leaves, stems and roots. Outline and name a region such as the epidermis, palisade mesophyll or cortex, and the cells inside are coloured and traced automatically; their area, major and minor axes, circularity and other shape measures are calculated. The automatic result can be corrected with a few clicks. It is designed for images with bright cell walls (cell wall staining or autofluorescence).')}</p>
@@ -182,8 +179,8 @@ const modes=[
   </details>
  </section>
 
- <section class="section tool-section" id="method">
-  <h2>{t('計算方法','Method')}</h2>
+ <details class="section tool-section tool-fold" id="method">
+  <summary><h2>{t('計算方法','Method')}</h2></summary>
   <p class="tool-prose">{t('論文の材料と方法に、次の説明を使えます。','You may use the following description in the methods section of a paper.')}</p>
   {en
    ?<p class="tool-prose">Cells were segmented and measured with Cell Shape Analyzer version {tool.version} (Takahashi, {year}). Regions corresponding to each tissue were outlined manually. Within each region, the image was smoothed with a Gaussian filter (σ = 0.12 d, where d is the expected cell diameter), and every regional minimum deeper than a set height (h-minima transform) was taken as the seed of one cell. [When cells cut through a wall face were included: bright patches remaining after stronger smoothing (σ = 0.25 d) that were broad and compact were taken as additional cells, each claiming the pixels closest to its own brightness.] Cell outlines were obtained by a seeded watershed on a lightly smoothed image (σ = u(1 + s/2), where u = 0.02 d and s is the outline smoothing level, 0–5), so that neighbouring cells meet along the middle of the cell wall, and were then smoothed with a majority filter of radius s × u. The segmentation was inspected and corrected manually (joining, cutting and drawing cells, and excluding cells); fused cells were split along the faint walls inside them, either automatically (over-segmentation by watershed, followed by merging of neighbouring pieces whose shared boundary was less than 30% [or 20%] as bright, above the cell interior, as the cell outline) or along a line drawn near the wall, the cut following the brightest path within 0.1 d of the line. For each cell, the area, perimeter, major and minor axes of the ellipse with the same second moments and area, aspect ratio (major/minor), circularity (4π × area/perimeter²), roundness (4 × area/(π × major²)), solidity (area/convex hull area), maximum and minimum Feret diameters, the perimeter-to-area ratio (P/A) and the box-counting fractal dimension of the outline (box sizes 2–64 pixels) were calculated following the definitions in ImageJ. Each region enclosed the whole tissue with a margin; cells cut by its edge, which belonged to the neighbouring tissue, were excluded, and cell density and intercellular space fraction were calculated per area of the compartments not touching the edge. [For regions sampling part of a tissue: cells cut by the edge were excluded from shape statistics and counted as the fraction lying inside the region (area inside divided by the mean area of the uncut cells, at most 1), per region area.]</p>
@@ -205,10 +202,10 @@ const modes=[
    <div><dt>{t('細胞密度','Cell density')}</dt><dd>{t('細胞数 ÷ 組織の面積（1 mm²あたり）','Cells ÷ tissue area, per mm²')}</dd></div>
    <div><dt>{t('細胞間隙の割合','Intercellular space')}</dt><dd>{t('「細胞間隙」にした区画の面積 ÷ 組織の面積（「組織全体を囲む」ときは縁にかからない区画だけ）','Area of compartments marked as intercellular space ÷ tissue area (“whole tissue”: only those not touching the edge)')}</dd></div>
   </dl>
- </section>
+ </details>
 
- <section class="section tool-section" id="citation">
-  <h2>{t('引用のしかた','How to cite')}</h2>
+ <details class="section tool-section tool-fold" id="citation">
+  <summary><h2>{t('引用のしかた','How to cite')}</h2></summary>
   <p class="tool-prose">{t('このツールで得た結果を論文や発表に使う場合は、次のように引用してください。末尾の参照日は、お使いになった日付に置き換えてください。','If you use results from this tool in a paper or presentation, please cite it as follows. Replace the access date with the date you used it.')}</p>
   <div class="tool-citation">
    <p id="cs-cite-en" lang="en" data-citation={citationEn}>{citationEn} (accessed <span data-today>{tool.updated}</span>)</p>
@@ -219,18 +216,26 @@ const modes=[
    {!en&&<button type="button" class="tool-button" data-copy="cs-cite-ja">日本語の引用文をコピー</button>}
   </div>
   <p class="body-note">{t('コピーした結果と保存したCSVにも、計算に使ったバージョンが記録されます。','Copied results and saved CSV files also record the version used.')}</p>
- </section>
+ </details>
 
- <section class="section tool-section" id="disclaimer">
-  <h2>{t('免責事項','Disclaimer')}</h2>
+ <details class="section tool-section tool-fold" id="disclaimer">
+  <summary><h2>{t('免責事項','Disclaimer')}</h2></summary>
   <p class="tool-prose">{t('このツールは研究の補助を目的として、現状のまま無償で提供しています。計算結果の正確性や、特定の目的への適合性は保証しません。自動の検出結果は必ず目で確かめ、必要に応じて手直ししてからお使いください。本ツールの利用によって生じたいかなる損害についても、作成者および埼玉大学 生命適応科学研究室は責任を負いません。ツールの内容は予告なく変更することがあります。','This tool is provided free of charge, as is, to support research. We make no warranty as to the accuracy of the results or their fitness for any particular purpose. Always inspect the automatic detection and correct it where needed before relying on the results. The author and the Laboratory of Stress and Adaptation Biology, Saitama University, accept no liability for any loss or damage arising from the use of this tool. The tool may change without notice.')}</p>
+ </details>
+
+ <details class="section tool-section tool-fold" id="history">
+  <summary><h2>{t('更新履歴','Changelog')}</h2></summary>
   <dl class="tool-history">
    {tool.history.map(h=><div><dt>v{h.version}</dt><dd><time datetime={h.date}>{h.date.replaceAll('-','.')}</time>　{en?h.en:h.ja}</dd></div>)}
   </dl>
+ </details>
+
+ <section class="section tool-section tool-footer">
   <a class="text-link" href={pageUrl('tools',lang)}>{t('ツール一覧','All tools')} →</a>
  </section>
  </div>
 </Layout>
 <script>
  import '../../lib/cellshape-page.js';
+ import '../../lib/tool-folds.js';
 </script>

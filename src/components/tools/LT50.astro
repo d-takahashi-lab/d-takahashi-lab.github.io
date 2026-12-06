@@ -14,10 +14,7 @@ const citationEn=`Takahashi D (${year}) LT50 Calculator, version ${tool.version}
 const citationJa=`高橋大輔 (${year}) LT50 Calculator, バージョン ${tool.version}. 埼玉大学 生命適応科学研究室. ${url}`;
 ---
 <Layout lang={lang} title={tool.name} current="tools" alternateSlug="tools/lt50" description={tool.summary[lang]}>
- <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`} sections={[
-  {label:t('計算','Calculator'),href:'#calculator'},{label:t('計算方法','Method'),href:'#method'},
-  {label:t('引用のしかた','How to cite'),href:'#citation'},{label:t('免責事項','Disclaimer'),href:'#disclaimer'},
- ]}/>
+ <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`}/>
  <div class="tool-page" id="lt50" data-version={tool.version} data-url={url}>
  <section class="section tool-intro">
   <p class="page-intro">{t('植物の耐凍性の指標となるLT50（50%の個体・組織が致死となる温度）を求めるツールです。Excelから「温度」と「生存率（または電解質漏出率）」をコピーして貼り付けると、シグモイド曲線を当てはめてLT50を計算し、グラフを描きます。系統名や処理名の見出しを付けると、グループごとに計算して重ねて描きます。','This tool estimates LT50, the temperature that kills 50% of plants or tissues, as a measure of freezing tolerance. Copy temperatures and survival (or electrolyte leakage) from a spreadsheet and paste them in: a sigmoid curve is fitted, LT50 is calculated and a graph is drawn. Add headings such as genotype or treatment to fit and overlay each group separately.')}</p>
@@ -81,17 +78,17 @@ const citationJa=`高橋大輔 (${year}) LT50 Calculator, バージョン ${tool
   </div>
  </section>
 
- <section class="section tool-section" id="method">
-  <h2>{t('計算方法','Method')}</h2>
+ <details class="section tool-section tool-fold" id="method">
+  <summary><h2>{t('計算方法','Method')}</h2></summary>
   <p class="tool-prose">{t('論文の材料と方法に、次の説明を使えます。','You may use the following description in the methods section of a paper.')}</p>
   {en
    ?<p class="tool-prose">A four-parameter logistic function, y = L + (U − L) / (1 + exp(−k (T − T<sub>m</sub>))), was fitted by nonlinear least squares using the Levenberg–Marquardt algorithm, where L and U are the lower and upper asymptotes, k is the slope and T<sub>m</sub> is the temperature at the inflection point. When the asymptotes were fixed (L = 0, U = 100), T<sub>m</sub> was taken as LT50. When they were estimated from the data, LT50 was taken as either T<sub>m</sub> or the temperature at which the fitted curve crosses 50%. The standard error of LT50 was obtained by the delta method, and the 95% confidence interval was calculated from the t distribution with n − p degrees of freedom (n, number of data points; p, number of estimated parameters). Calculations were performed with LT50 Calculator version {tool.version} (Takahashi, {year}).</p>
    :<p class="tool-prose">4パラメータロジスティック関数 y = L + (U − L) / (1 + exp(−k (T − T<sub>m</sub>))) を、Levenberg–Marquardt法による非線形最小二乗法で当てはめた。L・Uはそれぞれ下限・上限、kは傾き、T<sub>m</sub>は変曲点の温度である。上限・下限を固定した場合はL = 0、U = 100とし、T<sub>m</sub>をLT50とした。上限・下限をデータから推定した場合は、T<sub>m</sub>、または当てはめた曲線が50%となる温度をLT50とした。LT50の標準誤差はデルタ法で求め、95%信頼区間は自由度 n − p（n：データ数、p：推定したパラメータ数）のt分布から計算した。計算にはLT50 Calculator バージョン{tool.version}（高橋, {year}）を用いた。</p>}
   <p class="body-note">{t('計算結果は、統計ソフトR（nls関数）による当てはめと、LT50・標準誤差とも小数第4位まで一致することを確認しています。','Results were checked against fits in R (the nls function): LT50 and its standard error agree to four decimal places.')}</p>
- </section>
+ </details>
 
- <section class="section tool-section" id="citation">
-  <h2>{t('引用のしかた','How to cite')}</h2>
+ <details class="section tool-section tool-fold" id="citation">
+  <summary><h2>{t('引用のしかた','How to cite')}</h2></summary>
   <p class="tool-prose">{t('このツールで得た結果を論文や発表に使う場合は、次のように引用してください。末尾の参照日は、お使いになった日付に置き換えてください。','If you use results from this tool in a paper or presentation, please cite it as follows. Replace the access date with the date you used it.')}</p>
   <div class="tool-citation">
    <p id="lt50-cite-en" lang="en" data-citation={citationEn}>{citationEn} (accessed <span data-today>{tool.updated}</span>)</p>
@@ -102,18 +99,26 @@ const citationJa=`高橋大輔 (${year}) LT50 Calculator, バージョン ${tool
    {!en&&<button type="button" class="tool-button" data-copy="lt50-cite-ja">日本語の引用文をコピー</button>}
   </div>
   <p class="body-note">{t('コピーした結果にも、計算に使ったバージョンが記録されます。','Copied results also record the version used.')}</p>
- </section>
+ </details>
 
- <section class="section tool-section" id="disclaimer">
-  <h2>{t('免責事項','Disclaimer')}</h2>
+ <details class="section tool-section tool-fold" id="disclaimer">
+  <summary><h2>{t('免責事項','Disclaimer')}</h2></summary>
   <p class="tool-prose">{t('このツールは研究の補助を目的として、現状のまま無償で提供しています。計算結果の正確性や、特定の目的への適合性は保証しません。結果はご自身で確認のうえお使いください。本ツールの利用によって生じたいかなる損害についても、作成者および埼玉大学 生命適応科学研究室は責任を負いません。ツールの内容は予告なく変更することがあります。','This tool is provided free of charge, as is, to support research. We make no warranty as to the accuracy of the results or their fitness for any particular purpose; please verify results yourself before relying on them. The author and the Laboratory of Stress and Adaptation Biology, Saitama University, accept no liability for any loss or damage arising from the use of this tool. The tool may change without notice.')}</p>
+ </details>
+
+ <details class="section tool-section tool-fold" id="history">
+  <summary><h2>{t('更新履歴','Changelog')}</h2></summary>
   <dl class="tool-history">
    {tool.history.map(h=><div><dt>v{h.version}</dt><dd><time datetime={h.date}>{h.date.replaceAll('-','.')}</time>　{en?h.en:h.ja}</dd></div>)}
   </dl>
+ </details>
+
+ <section class="section tool-section tool-footer">
   <a class="text-link" href={pageUrl('tools',lang)}>{t('ツール一覧','All tools')} →</a>
  </section>
  </div>
 </Layout>
 <script>
  import '../../lib/lt50-page.js';
+ import '../../lib/tool-folds.js';
 </script>

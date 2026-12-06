@@ -1387,6 +1387,52 @@ footer {
   margin-bottom: var(--space-5);
 }
 
+/* Folding sections on the tool pages: the heading itself opens and closes them. */
+.tool-fold > summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-5);
+  list-style: none;
+  cursor: pointer;
+}
+
+.tool-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-fold > summary > h2 {
+  margin-bottom: 0;
+}
+
+.tool-fold > summary:hover > h2 {
+  text-decoration: underline;
+  text-underline-offset: 7px;
+}
+
+.tool-fold > summary::after {
+  content: '+';
+  font-size: var(--text-meta);
+  line-height: 24px;
+  color: var(--muted);
+}
+
+.tool-fold[open] > summary::after {
+  content: '\2212';
+}
+
+.tool-fold[open] > summary {
+  margin-bottom: var(--space-5);
+}
+
+.tool-fold:not([open]) {
+  padding-block: var(--space-6);
+}
+
+.tool-footer {
+  padding-top: var(--space-6);
+}
+
 .tool-grid {
   display: grid;
   grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
@@ -1708,7 +1754,7 @@ footer {
 }
 
 .tool-history {
-  margin: var(--space-5) 0 0;
+  margin: 0;
   font-size: var(--text-small);
   line-height: var(--leading-meta);
   color: var(--muted);
