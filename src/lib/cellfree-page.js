@@ -5,7 +5,8 @@
 
 import {inspectCds, WHEAT_GERM_SPLIT_PCR, VERSION, PREFERRED, EXTENDED, DEFAULTS} from './cellfree.js';
 import {parseFasta, fastaId} from './sequence.js';
-import {referenceBuilder, SEARCH_DEFAULTS} from './cellfree-reference.js';
+import {referenceBuilder, packReference, unpackReference, SEARCH_DEFAULTS} from './cellfree-reference.js';
+import {CDNA_FILES} from './ensembl.js';
 import {designTarget} from './cellfree-specificity.js';
 import {
   templateMap, sequenceParts, toCsv, toTsv, primerRows, PRIMER_COLUMNS, orderRows, ORDER_COLUMNS,
@@ -26,7 +27,13 @@ const TEXT = en ? {
   noTargets: 'Enter at least one coding sequence.',
   working: (i, n, id) => `${i} / ${n} — ${id}`,
   stopped: 'Stopped.',
-  noReference: 'No reference loaded. Specificity will not be evaluated.',
+  noReference: 'The specificity of the primers will not be checked.',
+  notLoaded: 'No reference loaded yet. Specificity will not be evaluated until one is.',
+  fetching: 'Fetching the sequences from Ensembl Plants…',
+  fetchingPart: fraction => `Fetching the sequences from Ensembl Plants… ${Math.round(fraction * 100)}%`,
+  refSaved: 'It is kept in this browser, so it need not be fetched again.',
+  refNotSaved: 'It could not be kept in this browser, so it will have to be loaded again next time.',
+  refFailed: 'The reference could not be read.',
   reading: (seqs, bases) => `Reading… ${num(seqs)} sequences, ${num(bases)} bases`,
   loaded: (name, seqs, bases) =>
     `${name}: ${num(seqs)} sequences, ${num(bases)} bases. Cross-amplification will be checked against this.`,
@@ -65,7 +72,13 @@ const TEXT = en ? {
   noTargets: 'コード配列（CDS）を1本以上入れてください。',
   working: (i, n, id) => `${i} / ${n} — ${id}`,
   stopped: '中止しました。',
-  noReference: '参照配列がありません。特異性は調べません。',
+  noReference: 'プライマーの特異性は調べません。',
+  notLoaded: 'まだ参照配列がありません。読み込むまで特異性は調べません。',
+  fetching: 'Ensembl Plantsから配列を取り寄せています…',
+  fetchingPart: fraction => `Ensembl Plantsから配列を取り寄せています… ${Math.round(fraction * 100)}%`,
+  refSaved: 'このブラウザに保存したので、次回からは取り寄せ直す必要はありません。',
+  refNotSaved: 'このブラウザに保存できなかったため、次回も読み込みが必要です。',
+  refFailed: '参照配列を読み込めませんでした。',
   reading: (seqs, bases) => `読み込み中… ${num(seqs)}本、${num(bases)}塩基`,
   loaded: (name, seqs, bases) =>
     `${name}：${num(seqs)}本、${num(bases)}塩基。この配列に対して交差増幅を調べます。`,
@@ -166,27 +179,150 @@ function showTargets(){
     + `${list.length > 50 ? ' ' + TEXT.firstFifty(list.length) : ''}</p>`;
 }
 
-/* ---------- the reference ---------- */
+/* ---------- the reference ----------
+   Either all the cDNA of Arabidopsis, fetched once from Ensembl Plants and kept in this browser, or a
+   FASTA file of the user's own. Nothing is sent anywhere: the file is read in the browser. */
 
-async function loadReference(file){
-  const builder = referenceBuilder({name: file.name});
-  $('ref-progress').hidden = false;
-  const bar = $('ref-bar');
-  const total = file.size || 1;
-  let read = 0;
-  const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+const DB_NAME = 'cellfree', STORE = 'reference';
+function openDb(){
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+/* Some browsers (private windows, tight privacy settings) never settle an IndexedDB request. Waiting
+   for one would leave the page looking stuck, so a request that has not answered in a few seconds is
+   given up on and the reference is simply loaded again. */
+const WAIT = 5000;
+const inTime = promise => Promise.race([promise, new Promise(r => setTimeout(() => r(null), WAIT))]);
+
+async function kept(key){
+  try {
+    const db = await inTime(openDb());
+    if (!db) return null;
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(STORE).objectStore(STORE).get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  } catch { return null; }
+}
+async function keep(key, value){
+  try {
+    const db = await inTime(openDb());
+    if (!db) return false;
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE, 'readwrite');
+      const request = transaction.objectStore(STORE).put(value, key);
+      // A value that is too large fails the request and aborts the transaction; settle on any of these.
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    return true;
+  } catch { return false; }
+}
+
+const chosenReference = () => document.querySelector('input[name=cf-reference]:checked').value;
+
+function showReference(extra = ''){
+  $('ref-status').textContent = reference
+    ? TEXT.loaded(reference.name, reference.entries.length, reference.seq.length) + (extra ? ' ' + extra : '')
+    : chosenReference() === 'none' ? TEXT.noReference : TEXT.notLoaded;
+}
+
+function progress(fraction){
+  $('ref-progress').hidden = fraction == null;
+  if (fraction != null) $('ref-bar').style.width = `${Math.min(100, fraction * 100).toFixed(1)}%`;
+}
+
+// Reads FASTA from a stream of text, keeping the page responsive.
+async function readStream(stream, name, onProgress){
+  const builder = referenceBuilder({name});
+  const reader = stream.getReader();
   for (;;){
     const {value, done} = await reader.read();
     if (done) break;
     builder.push(value);
-    read += value.length;
-    bar.style.width = `${Math.min(100, (read / total) * 100).toFixed(1)}%`;
-    $('ref-status').textContent = TEXT.reading(builder.sequences, builder.bases);
+    onProgress?.(builder);
     await new Promise(r => setTimeout(r));
   }
-  reference = builder.finish();
-  $('ref-progress').hidden = true;
-  $('ref-status').textContent = TEXT.loaded(reference.name, reference.entries.length, reference.seq.length);
+  return builder.finish();
+}
+
+const textStream = (stream, gzip) => (gzip ? stream.pipeThrough(new DecompressionStream('gzip')) : stream)
+  .pipeThrough(new TextDecoderStream());
+
+async function loadFromEnsembl(){
+  const file = CDNA_FILES[0];
+  $('ref-load').disabled = true;
+  try {
+    const saved = unpackReference(await kept(file.url));
+    if (saved){ reference = saved; showReference(); return; }
+    $('ref-status').textContent = TEXT.fetching;
+    const response = await fetch(file.url);
+    if (!response.ok) throw new Error(TEXT.refFailed);
+    const total = Number(response.headers.get('content-length')) || file.size;
+    let got = 0;
+    const counted = response.body.pipeThrough(new TransformStream({
+      transform(chunk, controller){
+        got += chunk.byteLength;
+        progress(got / total);
+        $('ref-status').textContent = TEXT.fetchingPart(got / total);
+        controller.enqueue(chunk);
+      },
+    }));
+    reference = await readStream(textStream(counted, true), file.name);
+    progress(null);
+    const stored = await keep(file.url, packReference(reference));
+    showReference(stored ? TEXT.refSaved : TEXT.refNotSaved);
+  } catch (e){
+    progress(null);
+    reference = null;
+    $('ref-status').textContent = TEXT.refFailed + ' ' + e.message;
+  } finally {
+    $('ref-load').disabled = false;
+  }
+}
+
+async function loadFromFile(file){
+  const gzip = /\.gz$/i.test(file.name);
+  progress(0);
+  const total = file.size || 1;
+  try {
+    reference = await readStream(textStream(file.stream(), gzip), file.name, builder => {
+      $('ref-status').textContent = TEXT.reading(builder.sequences, builder.bases);
+      if (!gzip) progress(Math.min(1, builder.bases / total));
+    });
+    showReference();
+  } catch (e){
+    reference = null;
+    $('ref-status').textContent = TEXT.refFailed + ' ' + e.message;
+  }
+  progress(null);
+}
+
+function updateReference(){
+  const choice = chosenReference();
+  $('ref-ensembl').hidden = choice !== 'ensembl';
+  $('ref-fasta').hidden = choice !== 'fasta';
+  // Each source keeps its own reference: switching away from one drops what it had loaded.
+  reference = null;
+  $('ref-file').value = '';
+  showReference();
+  if (choice === 'ensembl') useKeptReference();
+}
+
+// Use the reference kept from an earlier visit, without fetching anything.
+async function useKeptReference(){
+  const saved = unpackReference(await kept(CDNA_FILES[0].url));
+  if (saved && chosenReference() === 'ensembl'){
+    reference = saved;
+    showReference();
+  }
 }
 
 /* ---------- designing ---------- */
@@ -466,12 +602,11 @@ $('file').addEventListener('change', e => {
   const file = e.target.files[0];
   if (file) file.text().then(text => { $('targets').value = text; showTargets(); });
 });
-$('ref-file').addEventListener('change', e => e.target.files[0] && loadReference(e.target.files[0]));
-$('ref-clear').addEventListener('click', () => {
-  reference = null;
-  $('ref-file').value = '';
-  $('ref-status').textContent = TEXT.noReference;
-});
+$('ref-file').addEventListener('change', e => e.target.files[0] && loadFromFile(e.target.files[0]));
+$('ref-load').addEventListener('click', loadFromEnsembl);
+for (const radio of document.querySelectorAll('input[name=cf-reference]')){
+  radio.addEventListener('change', updateReference);
+}
 
 // The citation carries the date the tool was used.
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -484,6 +619,6 @@ for (const button of root.querySelectorAll('[data-copy^="cf-cite"]')){
 }
 
 $('mode').dispatchEvent(new Event('change'));
-$('ref-status').textContent = TEXT.noReference;
+updateReference();
 showTargets();
 render();

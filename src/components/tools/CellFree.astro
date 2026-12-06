@@ -5,6 +5,7 @@ import {tools,toolUrlBase} from '../../data/tools';
 import {choose,pageUrl,type Language} from '../../lib/i18n';
 import {WHEAT_GERM_SPLIT_PCR,PREFERRED,EXTENDED,DEFAULTS} from '../../lib/cellfree.js';
 import {SEARCH_DEFAULTS} from '../../lib/cellfree-reference.js';
+import {CDNA_FILES} from '../../lib/ensembl.js';
 interface Props{lang?:Language;}
 const {lang='ja'}=Astro.props;
 const en=lang==='en',t=(ja:string,english:string)=>choose(lang,ja,english);
@@ -22,7 +23,7 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
  <section class="section tool-intro">
   <p class="page-intro">{t('コムギ胚芽無細胞タンパク質合成系の発現鋳型を、クローニングを介さず2段階のPCR（split PCR法）で作るためのプライマーを設計します。コード配列（CDS）を入れると、1st PCRの遺伝子特異的プライマー（共通配列つき）、2nd PCRの共通プライマー、でき上がる発現鋳型の配列と、そのタンパク質を示します。参照配列を読み込めば、そのプライマーがほかの配列も増やさないかも調べます。','This tool designs the primers that make an expression template for wheat germ cell-free protein synthesis by two rounds of PCR (the split PCR method), without cloning. From a coding sequence it gives the gene-specific primers of the 1st PCR with their common tails, the common primers of the 2nd PCR, the sequence of the expression template and the protein it encodes. With a reference FASTA it also checks what else those primers would amplify.')}</p>
   <p class="cf-warning">{t(`ベータ版です。共通リバースプライマーがHis₆タグと終止コドンを兼ねる設計と、条件Bの短い3′-UTRは、当研究室ではまだ実験で検証していません。計算どおりに増幅・発現することを保証するものではありません。`,'Beta version. The common reverse primer that doubles as the His₆ tag and the stop codon, and the short 3′-UTR of condition B, have not yet been tested at the bench in this laboratory. Nothing here guarantees that a template will amplify or be expressed as calculated.')}</p>
-  <p class="body-note">{t('計算はすべてお使いのブラウザの中で行います。入れた配列や読み込んだファイルがどこかに送信されることはありません。','All calculations run in your browser. Sequences you enter and files you load are never uploaded.')}</p>
+  <p class="body-note">{t('計算はすべてお使いのブラウザの中で行います。入れた配列や読み込んだファイルがどこかに送信されることはありません。シロイヌナズナの参照配列を選んだときだけ、Ensemblの公開サーバーから配列ファイルを取り寄せます。','All calculations run in your browser. Sequences you enter and files you load are never uploaded. Only when you choose the Arabidopsis reference is a sequence file fetched from the public servers of Ensembl.')}</p>
  </section>
 
  <section class="section tool-section" id="calculator" aria-label={t('設計','Design')}>
@@ -71,14 +72,24 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
 
     <fieldset class="tool-options">
      <legend>{t('特異性を調べる参照配列','Reference sequences for the specificity check')}</legend>
-     <div class="tool-buttons pd-small">
-      <label class="tool-button cs-file">{t('FASTAファイルを選ぶ','Choose a FASTA file')}<input type="file" id="cf-ref-file" accept=".fa,.fasta,.fna,.fas,.txt"/></label>
-      <button type="button" class="tool-button" id="cf-ref-clear">{t('使わない','Do not use')}</button>
-     </div>
-     <p class="cs-note pd-after">{t('CDSまたは転写産物（cDNA）のFASTAをおすすめします。生物種は問いません。読み込まない場合、特異性は調べません。','A CDS or transcript (cDNA) FASTA of any species. Without one, specificity is not evaluated.')}</p>
-     <p class="cs-note pd-ref" id="cf-ref-status" role="status"></p>
-     <div class="pd-progress" id="cf-ref-progress" hidden><div id="cf-ref-bar"></div></div>
+     <label><input type="radio" name="cf-reference" value="ensembl" checked/><span>{t('シロイヌナズナの全cDNA（Ensemblから取り寄せる）','All Arabidopsis cDNA (fetched from Ensembl)')}</span></label>
+     <label><input type="radio" name="cf-reference" value="fasta"/><span>{t('FASTAファイルを読み込む（どの生物でも）','Read a FASTA file (any species)')}</span></label>
+     <label><input type="radio" name="cf-reference" value="none"/><span>{t('調べない','Do not check')}</span></label>
     </fieldset>
+    <div id="cf-ref-ensembl">
+     <div class="tool-buttons pd-small">
+      <button type="button" class="tool-button" id="cf-ref-load">{t('参照配列を読み込む','Load the reference')}</button>
+     </div>
+     <p class="cs-note pd-after">{t(`Ensembl Plantsから全cDNA（約${Math.round(CDNA_FILES[0].size/1024/1024)} MB）を一度だけ取り寄せ、お使いのブラウザに保存します。次回からは読み込み直す必要はありません。`,`The whole set of cDNA (about ${Math.round(CDNA_FILES[0].size/1024/1024)} MB) is fetched from Ensembl Plants once and kept in your browser, so it does not have to be fetched again.`)}</p>
+    </div>
+    <div id="cf-ref-fasta" hidden>
+     <div class="tool-buttons pd-small">
+      <label class="tool-button cs-file">{t('FASTAファイルを選ぶ','Choose a FASTA file')}<input type="file" id="cf-ref-file" accept=".fa,.fasta,.fna,.fas,.txt,.gz"/></label>
+     </div>
+     <p class="cs-note pd-after">{t('CDSまたは転写産物（cDNA）のFASTAをおすすめします。生物種は問いません。gzip（.gz）のままでも読み込めます。','A CDS or transcript (cDNA) FASTA of any species. gzip (.gz) files can be read as they are.')}</p>
+    </div>
+    <p class="cs-note pd-ref" id="cf-ref-status" role="status"></p>
+    <div class="pd-progress" id="cf-ref-progress" hidden><div id="cf-ref-bar"></div></div>
 
     <details class="tool-help">
      <summary>{t('プライマーの条件','Primer conditions')}</summary>
@@ -185,7 +196,7 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
   <p class="tool-prose">{t(`発現させる領域の両端は動かしません。実験の目的そのものだからです。変えられるのは、各プライマーが領域の内側へどこまで伸びるかだけなので、配列によっては推奨条件を満たす長さが存在しません。その場合は拡張条件まで広げ、黙って採用せずWARNINGとして理由を示します。候補は、長さ・Tm・GC含量・同じ塩基の連続（${d.maxRun}個まで）・自己相補性・3′末端の相補性・ヘアピンで評価し、条件からの外れが小さい組を上に並べます。参照配列がある場合は、条件のよい組から順に交差増幅を調べ、ほかの配列を増やさない最初の組を採用します。`,`The two ends of the expressed region are never moved: they are what the experiment is about. Only how far each primer reaches inwards can change, so for some sequences no length meets the preferred conditions. The search then widens to the extended range, and the result is marked WARNING with the reasons rather than quietly accepted. Candidates are judged on length, Tm, GC content, the longest run of one base (at most ${d.maxRun}), self-complementarity, 3′ end complementarity and hairpin, and the pairs that depart least from the conditions come first. With a reference, the pairs are checked for cross-amplification in that order and the first that amplifies nothing else is taken.`)}</p>
 
   <h3 class="pd-h3">{t('特異性の調べ方','How specificity is checked')}</h3>
-  <p class="tool-prose">{t(`調べるのは、鋳型に結合する遺伝子特異的な部分だけです。共通の5′付加配列は1st PCRの鋳型には存在しないため、含めて探すと起こらない反応を描くことになります。参照配列を1塩基1バイトに変換し、プライマーと完全に一致する短い区間（${q.seed}塩基）を手がかりに結合しそうな場所を探して、そこでプライマー全体のミスマッチを数えます。同じ配列の中で向かい合う2か所の距離が${q.minProduct}–${q.maxProduct} bpなら、そこが増える産物です。`,`Only the gene-specific part that binds the template is searched: the common 5′ tails are not in the template at the 1st PCR, so including them would describe a reaction that does not happen. The reference is turned into one byte per base, places matching a primer exactly over a short stretch (${q.seed} bases) are used as starting points, and mismatches are then counted over the whole primer. Where two such places face each other ${q.minProduct}–${q.maxProduct} bp apart, a product would form.`)}</p>
+  <p class="tool-prose">{t(`調べるのは、鋳型に結合する遺伝子特異的な部分だけです。共通の5′付加配列は1st PCRの鋳型には存在しないため、含めて探すと起こらない反応を描くことになります。参照配列を1塩基1バイトに変換し、プライマーと完全に一致する短い区間（${q.seed}塩基）を手がかりに結合しそうな場所を探して、そこでプライマー全体のミスマッチを数えます。同じ配列の中で向かい合う2か所の距離が${q.minProduct}–${q.maxProduct} bpなら、そこが増える産物です。同じ遺伝子の別の転写産物（IDのうち最初のピリオドまでが同じもの）は、目的の配列として数えます。`,`Only the gene-specific part that binds the template is searched: the common 5′ tails are not in the template at the 1st PCR, so including them would describe a reaction that does not happen. The reference is turned into one byte per base, places matching a primer exactly over a short stretch (${q.seed} bases) are used as starting points, and mismatches are then counted over the whole primer. Where two such places face each other ${q.minProduct}–${q.maxProduct} bp apart, a product would form. Another transcript of the same gene — one whose id agrees up to the first full stop — counts as the intended sequence.`)}</p>
   <p class="body-note">{t('この方法は、BLASTのように挿入や欠失を含む並び替えはしません。手がかりの区間が完全に一致する必要があるため、プライマーの中央にミスマッチが集まる場所は見落とすことがあります。結果は、与えた参照配列と設定した条件の範囲内のものです。','This method does not align through insertions or deletions as BLAST does. Because the starting stretch must match exactly, a place where several mismatches fall in the middle of a primer can be missed. Results hold only within the reference given and the conditions set.')}</p>
 
   <h3 class="pd-h3">{t('まだできないこと','What it does not do yet')}</h3>
@@ -196,6 +207,7 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
    <li>Matsunaga S, Masaoka T, Sawasaki T, Morishita R, Iwatani Y, Tatsumi M, Endo Y, Yamamoto N, Sugiura W, Ryo A (2015) A cell-free enzymatic activity assay for the evaluation of HIV-1 drug resistance to protease inhibitors. Front Microbiol 6: 1220</li>
    <li>SantaLucia J Jr (1998) A unified view of polymer, dumbbell, and oligonucleotide DNA nearest-neighbor thermodynamics. Proc Natl Acad Sci USA 95: 1460–1465</li>
    <li>von Ahsen N, Wittwer CT, Schütz E (2001) Oligonucleotide melting temperatures under PCR conditions. Clin Chem 47: 1956–1961</li>
+   <li>Yates AD, Allen J, Amode RM, et al. (2022) Ensembl Genomes 2022: an expanding genome resource for non-vertebrates. Nucleic Acids Res 50: D996–D1003</li>
   </ul>
  </details>
 
@@ -217,7 +229,7 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
   <summary><h2>{t('免責事項','Disclaimer')}</h2></summary>
   <p class="tool-prose">{t('このツールは研究の補助を目的として、現状のまま無償で提供しています。ベータ版であり、共通リバースプライマーがHis₆タグと終止コドンを兼ねる設計と、条件Bの短い3′-UTRは、当研究室ではまだ実験で検証していません。設計したプライマーが目的の配列だけを増幅すること、鋳型が計算どおりに転写・翻訳されること、計算結果の正確性、特定の目的への適合性は保証しません。特異性の判定は、与えた参照配列と設定した条件の範囲内での結果です。本ツールの利用によって生じたいかなる損害についても、作成者および埼玉大学 生命適応科学研究室は責任を負いません。ツールの内容は予告なく変更することがあります。','This tool is provided free of charge, as is, to support research. It is a beta version: the common reverse primer that doubles as the His₆ tag and the stop codon, and the short 3′-UTR of condition B, have not yet been tested at the bench in this laboratory. We make no warranty that the primers amplify only the intended sequence, that a template will be transcribed and translated as calculated, nor as to the accuracy of the results or their fitness for any particular purpose. The specificity check holds only within the reference given and the conditions set. The author and the Laboratory of Stress and Adaptation Biology, Saitama University, accept no liability for any loss or damage arising from the use of this tool. The tool may change without notice.')}</p>
   <p class="tool-prose">{t('このツールは独自に作成したもので、コムギ胚芽無細胞合成系の試薬を販売するCellFree Sciences株式会社が提供・承認したものではありません。SPU・deSP6E01の配列はMatsunaga et al. (2015)に記載のもので、現行の製品と同一であるとは限りません。実際に発注・実験される際は、お使いの製品の説明書をご確認ください。','This tool was developed independently and is neither provided nor endorsed by CellFree Sciences Co., Ltd., which sells reagents for wheat germ cell-free synthesis. The SPU and deSP6E01 sequences are those published in Matsunaga et al. (2015) and are not necessarily identical to the current product. Check the manual of the product you use before ordering primers or starting an experiment.')}</p>
-  <p class="tool-prose">{t('入れた配列と読み込んだファイルは、お使いのブラウザの中だけで処理され、送信も保存もされません。参照配列はご自身で用意してください。このサイトが配列データを配布することはありません。','Sequences you enter and files you load are processed in your browser only; nothing is uploaded or stored. The reference sequences are yours to supply: this site distributes no sequence data.')}</p>
+  <p class="tool-prose">{t('入れた配列と読み込んだファイルは、お使いのブラウザの中だけで処理され、送信も保存もされません。シロイヌナズナの参照配列は、お使いのブラウザがEnsembl（EMBL-EBI）の公開サーバーから直接取り寄せ、ブラウザの中にだけ保存します。このサイトが配列データを配布することはありません。利用にあたってはEMBL-EBIおよび元のデータ提供者（シロイヌナズナではTAIRとAraport）の定める条件に従ってください。','Sequences you enter and files you load are processed in your browser only; nothing is uploaded or stored. The Arabidopsis reference is fetched by your browser directly from the public servers of Ensembl (EMBL-EBI) and kept in your browser only; this site distributes no sequence data. Its use is subject to the terms of EMBL-EBI and of the original data providers (TAIR and Araport for Arabidopsis).')}</p>
   <p class="tool-prose">{t('ソースコードは','The source code is in ')}<a class="text-link" href="https://github.com/d-takahashi-lab/d-takahashi-lab.github.io">{t('サイトのリポジトリ','the site’s repository')}</a>{t('にあります。','.')}</p>
  </details>
 

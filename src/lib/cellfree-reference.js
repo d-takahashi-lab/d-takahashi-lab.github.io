@@ -111,6 +111,25 @@ export function encodeReference(text, options = {}){
   return builder.finish();
 }
 
+/* A reference small enough to keep in the browser (IndexedDB refuses very large values): the bases as
+   their own array, and the names and positions as a few compact pieces. Only the first word of each
+   header (the id) is kept; the rest of the header is not needed once the search is over. */
+export function packReference(reference){
+  const {seq, entries, name} = reference;
+  const starts = new Int32Array(entries.length), lengths = new Int32Array(entries.length);
+  entries.forEach((e, i) => { starts[i] = e.start; lengths[i] = e.length; });
+  // slice, not subarray: the array keeps a buffer that is larger than the sequence
+  return {version: 1, name, seq: seq.slice(), ids: entries.map(e => e.id).join('\n'), starts, lengths};
+}
+
+export function unpackReference(packed){
+  if (!packed || packed.version !== 1 || !packed.seq) return null;
+  const entries = packed.ids.split('\n').map((id, i) => ({
+    id, description: id, start: packed.starts[i], length: packed.lengths[i],
+  }));
+  return {seq: packed.seq, entries, name: packed.name};
+}
+
 // Index of the entry a position belongs to, or -1.
 export function entryAt(entries, position){
   let lo = 0, hi = entries.length - 1;
