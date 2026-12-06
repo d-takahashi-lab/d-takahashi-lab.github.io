@@ -18,7 +18,13 @@ export {SEARCH_DEFAULTS};
    template (by default, the sequence whose id matches `targetId`). */
 export function crossAmplification(reference, pair, options = {}, isTarget = () => false){
   const found = findProducts(reference, [pair.forward.annealing, pair.reverse.annealing], options);
-  const rows = found.products.map(p => {
+  return describe(reference, pair, found, found.products, isTarget);
+}
+
+/* The same, for pairs that were all searched in one pass: `products` are the products of this pair
+   only, and `found` carries the settings and whether the list was cut short. */
+function describe(reference, pair, found, products, isTarget){
+  const rows = products.map(p => {
     const entry = reference.entries[p.entry];
     const target = isTarget(entry);
     return {
@@ -57,7 +63,7 @@ export function crossAmplification(reference, pair, options = {}, isTarget = () 
     specific: offTarget.length === 0,
     // the off-target product with the fewest mismatches is the one to worry about
     worst: offTarget.length ? offTarget[0] : null,
-    truncated: found.truncated,
+    truncated: Boolean(found.truncatedPairs?.[pair.index ?? 0] ?? found.truncated),
     sequences: reference.entries.length,
     bases: reference.seq.length,
     referenceName: reference.name || '',
@@ -101,10 +107,19 @@ export function designSpecificPrimers(region, reference, options = {}){
   }
   if (!attempts.length) return {error: 'no-candidates'};
 
+  /* Every candidate pair is searched in one pass over the reference. Reading the reference is what
+     costs the time — with all of Arabidopsis it is tens of megabytes — and the search already keeps
+     the pairs apart, so looking at forty pairs costs little more than looking at one. */
+  const primers = attempts.flatMap(pair => [pair.forward.annealing, pair.reverse.annealing]);
+  const found = findProducts(reference, primers, search);
+  const byPair = attempts.map(() => []);
+  for (const product of found.products) byPair[product.pair]?.push(product);
+
   let best = null;
-  for (const pair of attempts){
-    const specificity = crossAmplification(reference, pair, search, isTarget);
-    const result = {...pair, specificity};
+  for (let i = 0; i < attempts.length; i++){
+    const pair = {...attempts[i], index: i};
+    const specificity = describe(reference, pair, found, byPair[i], isTarget);
+    const result = {...attempts[i], specificity};
     if (specificity.specific){
       return graded(result, pair.range === 'preferred' ? 'pass' : 'warning', pair.range, s,
         pair.range === 'preferred' ? [] : ['extended-range']);
@@ -181,7 +196,12 @@ export function designTarget(cds, options = {}){
     ...settings
   } = options;
 
-  const target = isTarget || (entry => Boolean(targetId) && entry.id === targetId);
+  /* The intended template. A reference of transcripts names them AT3G04120.1 while the sequence to
+     express may be headed with the gene AT3G04120 or with another transcript of it, so everything up
+     to the first dot is compared: every transcript of the target gene counts as the target, and
+     anything else that amplifies is cross-amplification. */
+  const gene = id => String(id).split('.')[0];
+  const target = isTarget || (entry => Boolean(targetId) && gene(entry.id) === gene(targetId));
 
   if (forward || reverse){
     const manual = manualPrimers(cds,
