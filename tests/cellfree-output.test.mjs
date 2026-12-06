@@ -72,3 +72,11 @@ test('the primer table has two rows per target, with the columns asked for', () 
   // every column has a label, so the copied table has a header row
   assert.ok(PRIMER_COLUMNS.every(c => c.label));
 });
+
+test('the map can be drawn with the parts named in another language', () => {
+  const svg = templateMap(result.template, result.primers,
+    {label: name => (name === 'CDS' ? 'コード配列' : name), caption: '条件A　1,134 bp'});
+  assert.match(svg, /コード配列/);
+  assert.match(svg, /条件A/);
+  assert.doesNotMatch(svg, /Condition A/);
+});

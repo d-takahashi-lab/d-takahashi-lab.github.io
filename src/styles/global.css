@@ -2387,14 +2387,16 @@ footer {
   display: none;
 }
 
-.cf-legend {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-meta);
-  color: var(--muted);
+.cf-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  vertical-align: baseline;
 }
 
-.cf-key + .cf-key::before {
-  content: '・';
+.cf-part-seq {
+  white-space: nowrap;
 }
 
 .cf-seq {

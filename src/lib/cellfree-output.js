@@ -3,18 +3,23 @@
 
 /* ---------- the map ---------- */
 
-/* The site is black and grey, so the parts are told apart by how dark they are, not by hue. The order
-   below is the order they appear in the template, and no two neighbours share a value. */
+/* The parts of the template are told apart by hue. Greys alone could not be read: the template is
+   mostly CDS, and the parts that matter — the tails, the tag, the codons — are a few tens of bases
+   each, too small for a difference in lightness to be seen. The hues are muted and the CDS stays
+   near-black, so the picture is still quiet. The order below is the order in the template.
+
+   What each hue means: the common 5′ parts blue, the tails sand, the codons green and red-brown,
+   the tag purple, the 3′-UTR a warm grey. */
 const COLOURS = {
-  SPU: '#b4b4b4',
-  "5' regulatory region (SP6 promoter and E01)": '#8a8a8a',
-  'forward tail': '#b4b4b4',
-  'start codon': '#555555',
-  'added ATG': '#555555',
-  CDS: '#111111',
-  His6: '#6e6e6e',
-  stop: '#555555',
-  "short 3'-UTR": '#9e9e9e',
+  SPU: '#5f86a6',
+  "5' regulatory region (SP6 promoter and E01)": '#8fb0c6',
+  'forward tail': '#c0a874',
+  'start codon': '#3f7d5a',
+  'added ATG': '#3f7d5a',
+  CDS: '#2a2a2a',
+  His6: '#7a68a6',
+  stop: '#9a5440',
+  "short 3'-UTR": '#b9ae97',
 };
 
 export const partColour = name => COLOURS[name] || '#767676';
@@ -22,8 +27,10 @@ export const partColour = name => COLOURS[name] || '#767676';
 const escapeXml = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
 /* `template` is what expressionTemplate() returns, `primers` what designPrimers() or manualPrimers()
-   returns (either may be left out). */
-export function templateMap(template, primers = null, {width = 860} = {}){
+   returns (either may be left out). `label` renames the parts for the drawing, so that a page can
+   show them in its own language; the names in the data itself do not change. */
+export function templateMap(template, primers = null,
+  {width = 860, label = name => name, caption = null} = {}){
   const parts = template.parts || [];
   const total = parts.reduce((n, p) => n + p.sequence.length, 0) || 1;
   const left = 10, right = 10;
@@ -40,17 +47,18 @@ export function templateMap(template, primers = null, {width = 860} = {}){
   }
 
   const bars = boxes.map(b => `<rect x="${b.x.toFixed(1)}" y="${y}" width="${Math.max(b.w, 0.7).toFixed(1)}"`
-    + ` height="${height}" fill="${partColour(b.name)}"><title>${escapeXml(b.name)}: ${b.length} nt</title></rect>`);
+    + ` height="${height}" fill="${partColour(b.name)}"><title>${escapeXml(label(b.name))}: ${b.length} nt</title></rect>`);
 
   /* Labels: only where there is room, and never off the edge of the picture. A label that would run
      past the left or right edge is anchored to that edge instead of to the middle of its box. */
   const labels = boxes.filter(b => b.w > 42).map(b => {
+    const name = label(b.name);
     const middle = b.x + b.w / 2;
-    const room = Math.min(b.name.length * 5.5, 200) / 2;
+    const room = Math.min(name.length * 5.5, 200) / 2;
     const anchor = middle - room < left ? 'start' : middle + room > width - right ? 'end' : 'middle';
     const tx = anchor === 'start' ? left : anchor === 'end' ? width - right : middle;
     return `<text x="${tx.toFixed(1)}" y="${y - 8}" text-anchor="${anchor}" class="part">`
-      + `${escapeXml(b.name)}</text>`
+      + `${escapeXml(name)}</text>`
       + `<text x="${middle.toFixed(1)}" y="${y + height + 14}" text-anchor="middle" class="size">`
       + `${b.length} nt</text>`;
   });
@@ -77,11 +85,14 @@ export function templateMap(template, primers = null, {width = 860} = {}){
     + '.size{font:11px system-ui,sans-serif;fill:#767676}'
     + '.total{font:11px system-ui,sans-serif;fill:#767676}'
     + '</style>'
-    + `<text x="${left}" y="20" class="total">${template.condition ? 'Condition ' + template.condition + ' — ' : ''}`
-    + `${template.length} bp${template.fivePrimeKnown ? '' : " (1st PCR product only; the 5' end is unknown)"}</text>`
+    + `<text x="${left}" y="20" class="total">${escapeXml(caption ?? defaultCaption(template))}</text>`
     + bars.join('') + labels.join('') + arrows.join('')
     + '</svg>';
 }
+
+const defaultCaption = template => (template.condition ? `Condition ${template.condition} — ` : '')
+  + `${template.length} bp`
+  + (template.fivePrimeKnown ? '' : " (1st PCR product only; the 5' end is unknown)");
 
 function arrow(x, y, w, direction, title){
   const head = 7;

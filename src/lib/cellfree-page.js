@@ -41,6 +41,10 @@ const TEXT = en ? {
   primerHead: ['', 'Sequence (5′→3′)', 'Full', 'Annealing part', 'Length', 'Tm', 'GC', 'Structure score'],
   forward: 'Forward', reverse: 'Reverse', secondPcr: 'Common primers of the 2nd PCR',
   primers: 'Primers', checks: 'Checks', specificity: 'Specificity',
+  mapCaption: t => `Condition ${t.condition} — ${num(t.length)} bp`
+    + (t.fivePrimeKnown ? '' : " (1st PCR product only; the 5′ end is unknown)"),
+  partsOf: (condition, bp) => `Parts of the template (condition ${condition}, ${num(bp)} bp)`,
+  partHead: ['Part', 'Position', 'Length', 'Sequence'],
   templateOf: (condition, bp) => `Expression template (condition ${condition}, ${num(bp)} bp)`,
   ok: (protein, aa) => `The template reads as it should: ${protein}… + His₆ + stop (${aa} aa in all).`,
   problems: list => `Problems: ${list}`,
@@ -92,6 +96,10 @@ const TEXT = en ? {
   primerHead: ['', '配列 (5′→3′)', '全長', '結合する部分', '長さ', 'Tm', 'GC', '構造スコア'],
   forward: 'フォワード', reverse: 'リバース', secondPcr: '2nd PCRの共通プライマー',
   primers: 'プライマー', checks: '確認', specificity: '特異性',
+  mapCaption: t => `条件${t.condition}　${num(t.length)} bp`
+    + (t.fivePrimeKnown ? '' : '（1st PCR産物のみ。5′末端は不明）'),
+  partsOf: (condition, bp) => `鋳型の内訳（条件${condition}、${num(bp)} bp）`,
+  partHead: ['部分', '位置', '長さ', '配列'],
   templateOf: (condition, bp) => `発現鋳型（条件${condition}、${num(bp)} bp）`,
   ok: (protein, aa) => `鋳型は意図どおりに読まれます：${protein}… + His₆ + 終止コドン（全${aa}アミノ酸）。`,
   problems: list => `問題：${list}`,
@@ -139,6 +147,19 @@ const reason = r => {
   const word = REASONS[name] || name;
   return side ? `${word} (${side === 'forward' ? TEXT.forward : TEXT.reverse})` : word;
 };
+
+/* The parts of the template are named in English in the data, because that is how they are named in
+   the literature. On the Japanese page the descriptive ones are translated; SPU, CDS and His6 are
+   left as they are, being names rather than descriptions. */
+const PARTS = en ? {} : {
+  "5' regulatory region (SP6 promoter and E01)": '5′領域（SP6プロモーター・E01）',
+  'forward tail': 'フォワード付加配列',
+  'start codon': '開始コドン',
+  'added ATG': '付加したATG',
+  stop: '終止コドン',
+  "short 3'-UTR": '短い3′-UTR',
+};
+const partName = name => PARTS[name] || name;
 
 const system = WHEAT_GERM_SPLIT_PCR;
 let reference = null;
@@ -423,6 +444,7 @@ function render(){
     $('table').innerHTML = '';
     $('counts').textContent = '';
     $('detail').innerHTML = '';
+    $('folds').innerHTML = '';
     return;
   }
   const counts = {PASS: 0, WARNING: 0, FAIL: 0};
@@ -453,14 +475,13 @@ function render(){
   detail();
 }
 
-// The selected target, drawn as the other tools draw their map: at the top of the results.
+/* The selected target, drawn as the other tools draw their map: at the top of the results. The parts
+   are named in the picture and listed with their positions in the fold below the buttons, so nothing
+   is written out twice. */
 function map(){
   const r = results[selected];
   if (!r || r.error){ $('map').innerHTML = `<p class="tool-empty pd-empty">${TEXT.empty}</p>`; return; }
-  const legend = sequenceParts(r.template)
-    .map(p => `<span class="cf-key">${escape(p.name)} ${num(p.from)}–${num(p.to)}</span>`).join('');
-  $('map').innerHTML = templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer})
-    + `<p class="cf-legend">${legend}</p>`;
+  $('map').innerHTML = selectedMap();
 }
 
 function detail(){
@@ -468,6 +489,7 @@ function detail(){
   const box = $('detail');
   if (!r || r.error){
     box.innerHTML = `<p class="cs-note">${escape(r?.error || '')}</p>`;
+    $('folds').innerHTML = '';
     return;
   }
   const parts = sequenceParts(r.template);
@@ -483,6 +505,29 @@ function detail(){
     <div class="tool-table"><table><thead><tr>${TEXT.primerHead.map(h => `<th>${h}</th>`).join('')}</tr></thead>
       <tbody>${primerRow(TEXT.forward, r.forwardPrimer)}${primerRow(TEXT.reverse, r.reversePrimer)}</tbody>
     </table></div>
+    <h3 class="pd-h3">${TEXT.checks}</h3>
+    <p class="cs-note">${r.template.check.ok
+      ? TEXT.ok(escape(r.template.check.protein.slice(0, 40)), r.template.check.protein.length)
+      : TEXT.problems(escape(r.template.check.problems.join(', ')))}
+      ${r.sameProtein === false ? ` <b>${TEXT.differs}</b>` : ''}</p>
+    ${specificityPanel(r)}`;
+  folds(r, parts, coloured, u);
+}
+
+/* What is not read every time sits below the buttons, folded: what the picture is made of, the
+   primers that are the same for every design, and the template written out. */
+function folds(r, parts, coloured, u){
+  $('folds').innerHTML = `
+    <details class="tool-help">
+      <summary>${TEXT.partsOf(escape(r.template.condition), r.template.length)}</summary>
+      <div class="tool-table cf-parts"><table><thead><tr>
+        ${TEXT.partHead.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>
+        ${parts.map(p => `<tr><td><span class="cf-dot" style="background:${p.colour}"></span>`
+          + `${escape(partName(p.name))}</td>`
+          + `<td>${num(p.from)}–${num(p.to)}</td><td>${num(p.sequence.length)} nt</td>`
+          + `<td class="pd-mono cf-part-seq">${escape(short(p.sequence))}</td></tr>`).join('')}
+      </tbody></table></div>
+    </details>
     <details class="tool-help">
       <summary>${TEXT.secondPcr}</summary>
       <div class="tool-table"><table><tbody>
@@ -491,17 +536,15 @@ function detail(){
           + `<td>${o.sequence.length} nt</td></tr>`).join('')}
       </tbody></table></div>
     </details>
-    <h3 class="pd-h3">${TEXT.checks}</h3>
-    <p class="cs-note">${r.template.check.ok
-      ? TEXT.ok(escape(r.template.check.protein.slice(0, 40)), r.template.check.protein.length)
-      : TEXT.problems(escape(r.template.check.problems.join(', ')))}
-      ${r.sameProtein === false ? ` <b>${TEXT.differs}</b>` : ''}</p>
-    ${specificityPanel(r)}
     <details class="tool-help">
       <summary>${TEXT.templateOf(escape(r.template.condition), r.template.length)}</summary>
       <p class="cf-seq">${coloured}</p>
     </details>`;
 }
+
+// A long part is shown by its two ends: the whole of it is in the template below.
+const short = (s, keep = 24) => s.length <= keep * 2 + 1
+  ? s : `${s.slice(0, keep)}…${s.slice(-keep)}`;
 
 function specificityPanel(r){
   const s = r.specificity;
@@ -585,7 +628,8 @@ function resultsText(){
 
 const selectedMap = () => {
   const r = results[selected];
-  return templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer});
+  return templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer},
+    {label: partName, caption: TEXT.mapCaption(r.template)});
 };
 
 /* ---------- wiring ---------- */
