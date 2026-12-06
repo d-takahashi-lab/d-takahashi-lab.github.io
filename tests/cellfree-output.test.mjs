@@ -18,8 +18,11 @@ const results = [result, {id: 'BROKEN1', error: 'unusable-cds'}];
 test('the map draws one box per part, in order, across the whole width', () => {
   const svg = templateMap(result.template, result.primers);
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-  const boxes = svg.match(/<rect /g) || [];
-  assert.equal(boxes.length, result.template.parts.length);
+  // one bar per part, and one swatch per part in the key below
+  const bars = svg.match(/<rect [^>]*height="26"/g) || [];
+  assert.equal(bars.length, result.template.parts.length);
+  const swatches = svg.match(/<rect [^>]*height="9"/g) || [];
+  assert.equal(swatches.length, result.template.parts.length);
   // every part is named in a tooltip, with its length
   for (const part of result.template.parts){
     assert.ok(svg.includes(`${part.name}: ${part.sequence.length} nt`), part.name);
@@ -31,7 +34,7 @@ test('the map draws one box per part, in order, across the whole width', () => {
   assert.ok(svg.includes(`${result.template.length} bp`));
   // nothing is drawn outside the picture
   const width = Number(svg.match(/width="(\d+)"/)[1]);
-  for (const m of svg.matchAll(/<rect x="([\d.]+)" y="\d+" width="([\d.]+)"/g)){
+  for (const m of svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)){
     assert.ok(Number(m[1]) >= 0 && Number(m[1]) + Number(m[2]) <= width + 0.5);
   }
   for (const m of svg.matchAll(/<text x="([\d.]+)"/g)){

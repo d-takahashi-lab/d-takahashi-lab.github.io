@@ -78,18 +78,41 @@ export function templateMap(template, primers = null,
     }
   }
 
-  const height2 = y + height + (arrows.length ? 52 : 28);
+  /* The key. The narrow parts — the codons, the tag — have no room for a label on the picture, so
+     every part is named once more below it. It is drawn inside the SVG rather than beside it, so
+     that the saved file can be read on its own. */
+  const keyTop = y + height + (arrows.length ? 70 : 32);
+  const keys = [];
+  let kx = left, ky = keyTop, lines = 1;
+  for (const b of boxes){
+    const name = label(b.name);
+    const w = 13 + textWidth(name) + 18;
+    if (kx > left && kx + w > width - right){ kx = left; ky += 18; lines++; }
+    keys.push(`<rect x="${kx.toFixed(1)}" y="${(ky - 8).toFixed(1)}" width="9" height="9"`
+      + ` fill="${partColour(b.name)}"/>`
+      + `<text x="${(kx + 13).toFixed(1)}" y="${ky}" class="key">${escapeXml(name)}</text>`);
+    kx += w;
+  }
+
+  const height2 = keyTop + lines * 18;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height2}" width="${width}"`
     + ` height="${height2}" role="img" aria-label="Expression template map">`
     + '<style>'
     + '.part{font:500 11px system-ui,sans-serif;fill:#202124}'
     + '.size{font:11px system-ui,sans-serif;fill:#767676}'
     + '.total{font:11px system-ui,sans-serif;fill:#767676}'
+    + '.key{font:11px system-ui,sans-serif;fill:#404040}'
     + '</style>'
     + `<text x="${left}" y="20" class="total">${escapeXml(caption ?? defaultCaption(template))}</text>`
-    + bars.join('') + labels.join('') + arrows.join('')
+    + bars.join('') + labels.join('') + arrows.join('') + keys.join('')
     + '</svg>';
 }
+
+/* Roughly how wide a name will be at 11 px, so that the key can be laid out without measuring text.
+   Letters that take a full square — Japanese, and the full-width marks that come with it — count
+   double. A little too wide is harmless; too narrow would overlap. */
+const textWidth = name => Array.from(name)
+  .reduce((w, c) => w + (/[　-鿿＀-￯]/.test(c) ? 11 : 6), 0);
 
 const defaultCaption = template => (template.condition ? `Condition ${template.condition} — ` : '')
   + `${template.length} bp`
