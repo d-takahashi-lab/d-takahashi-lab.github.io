@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import PageHeading from '../PageHeading.astro';
-import {tools} from '../../data/tools';
+import {tools,toolGroups} from '../../data/tools';
 import {choose,pageUrl,type Language} from '../../lib/i18n';
 interface Props{lang?:Language;}
 const {lang='ja'}=Astro.props;
@@ -12,10 +12,19 @@ const t=(ja:string,english:string)=>choose(lang,ja,english);
  <section class="section tool-index">
   <p class="page-intro">{t('研究室で開発した解析ツールを公開しています。どのツールもブラウザの中だけで計算し、入力したデータはどこにも送信されません。','Analysis tools developed in our laboratory. Every tool runs entirely in your browser, and the data you enter is never sent anywhere.')}</p>
   <div class="tool-list">
-   {tools.map(tool=><article>
+   {tools.filter(tool=>!tool.group).map(tool=><article>
     <div><h3><a href={pageUrl(`tools/${tool.slug}`,lang)}>{tool.name}</a></h3><p>{tool.summary[lang]}</p></div>
     <p class="tool-version">v{tool.version}<br/><time datetime={tool.updated}>{tool.updated.replaceAll('-','.')}</time></p>
    </article>)}
+   {toolGroups.map(group=><details class="tool-group">
+    <summary><div><h3>{group.name[lang]}</h3><p>{group.summary[lang]}</p></div></summary>
+    <div class="tool-sublist">
+     {tools.filter(tool=>tool.group===group.key).map(tool=><article>
+      <div><h3><a href={pageUrl(`tools/${tool.slug}`,lang)}>{tool.name}</a></h3><p>{tool.summary[lang]}</p></div>
+      <p class="tool-version">v{tool.version}<br/><time datetime={tool.updated}>{tool.updated.replaceAll('-','.')}</time></p>
+     </article>)}
+    </div>
+   </details>)}
   </div>
  </section>
 </Layout>

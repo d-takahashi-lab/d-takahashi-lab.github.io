@@ -1368,6 +1368,48 @@ footer {
   font-variant-numeric: tabular-nums;
 }
 
+/* The tools of one kind are folded under a heading in the list. */
+.tool-group {
+  border-bottom: var(--rule);
+}
+
+.tool-group > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  padding: var(--space-5) 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tool-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-group > summary:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 7px;
+}
+
+.tool-group > summary::after {
+  content: '+';
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.tool-group[open] > summary::after {
+  content: '\2212';
+}
+
+.tool-sublist {
+  margin-left: var(--space-6);
+  border-top: var(--rule);
+}
+
+.tool-sublist article:last-child {
+  border-bottom: 0;
+}
+
 .tool-intro {
   padding-bottom: 0;
 }
