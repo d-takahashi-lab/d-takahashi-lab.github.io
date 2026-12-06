@@ -2387,18 +2387,6 @@ footer {
   display: none;
 }
 
-.cf-dot {
-  display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
-  margin-right: 0.5em;
-  vertical-align: baseline;
-}
-
-.cf-part-seq {
-  white-space: nowrap;
-}
-
 .cf-seq {
   font-family: Menlo, Consolas, monospace;
   font-size: var(--text-meta);

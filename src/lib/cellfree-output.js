@@ -5,21 +5,22 @@
 
 /* The parts of the template are told apart by hue. Greys alone could not be read: the template is
    mostly CDS, and the parts that matter — the tails, the tag, the codons — are a few tens of bases
-   each, too small for a difference in lightness to be seen. The hues are muted and the CDS stays
-   near-black, so the picture is still quiet. The order below is the order in the template.
+   each, too small for a difference in lightness to be seen.
 
-   What each hue means: the common 5′ parts blue, the tails sand, the codons green and red-brown,
-   the tag purple, the 3′-UTR a warm grey. */
+   The sequence that is the gene's own is black; everything the method adds around it is one muted
+   ramp running with the template, cool at the 5′ end and warm at the 3′ end. The picture is then a
+   dark middle between two coloured ends, and no two neighbours share a colour. The order below is
+   the order in the template. */
 const COLOURS = {
-  SPU: '#5f86a6',
-  "5' regulatory region (SP6 promoter and E01)": '#8fb0c6',
-  'forward tail': '#c0a874',
-  'start codon': '#3f7d5a',
-  'added ATG': '#3f7d5a',
-  CDS: '#2a2a2a',
-  His6: '#7a68a6',
-  stop: '#9a5440',
-  "short 3'-UTR": '#b9ae97',
+  SPU: '#3d6b7a',
+  "5' regulatory region (SP6 promoter and E01)": '#6f9aa5',
+  'forward tail': '#9fb49e',
+  'start codon': '#5a5a5a',
+  'added ATG': '#5a5a5a',
+  CDS: '#222222',
+  His6: '#c3a673',
+  stop: '#b07a52',
+  "short 3'-UTR": '#d8cbb4',
 };
 
 export const partColour = name => COLOURS[name] || '#767676';

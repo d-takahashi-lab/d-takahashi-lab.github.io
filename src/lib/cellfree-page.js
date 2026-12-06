@@ -43,8 +43,6 @@ const TEXT = en ? {
   primers: 'Primers', checks: 'Checks', specificity: 'Specificity',
   mapCaption: t => `Condition ${t.condition} — ${num(t.length)} bp`
     + (t.fivePrimeKnown ? '' : " (1st PCR product only; the 5′ end is unknown)"),
-  partsOf: (condition, bp) => `Parts of the template (condition ${condition}, ${num(bp)} bp)`,
-  partHead: ['Part', 'Position', 'Length', 'Sequence'],
   templateOf: (condition, bp) => `Expression template (condition ${condition}, ${num(bp)} bp)`,
   ok: (protein, aa) => `The template reads as it should: ${protein}… + His₆ + stop (${aa} aa in all).`,
   problems: list => `Problems: ${list}`,
@@ -98,8 +96,6 @@ const TEXT = en ? {
   primers: 'プライマー', checks: '確認', specificity: '特異性',
   mapCaption: t => `条件${t.condition}　${num(t.length)} bp`
     + (t.fivePrimeKnown ? '' : '（1st PCR産物のみ。5′末端は不明）'),
-  partsOf: (condition, bp) => `鋳型の内訳（条件${condition}、${num(bp)} bp）`,
-  partHead: ['部分', '位置', '長さ', '配列'],
   templateOf: (condition, bp) => `発現鋳型（条件${condition}、${num(bp)} bp）`,
   ok: (protein, aa) => `鋳型は意図どおりに読まれます：${protein}… + His₆ + 終止コドン（全${aa}アミノ酸）。`,
   problems: list => `問題：${list}`,
@@ -511,23 +507,14 @@ function detail(){
       : TEXT.problems(escape(r.template.check.problems.join(', ')))}
       ${r.sameProtein === false ? ` <b>${TEXT.differs}</b>` : ''}</p>
     ${specificityPanel(r)}`;
-  folds(r, parts, coloured, u);
+  folds(r, coloured, u);
 }
 
-/* What is not read every time sits below the buttons, folded: what the picture is made of, the
-   primers that are the same for every design, and the template written out. */
-function folds(r, parts, coloured, u){
+/* What is not read every time sits below the buttons, folded: the primers that are the same for
+   every design, and the template written out. The parts are named in the picture itself, so they are
+   not listed again here. */
+function folds(r, coloured, u){
   $('folds').innerHTML = `
-    <details class="tool-help">
-      <summary>${TEXT.partsOf(escape(r.template.condition), r.template.length)}</summary>
-      <div class="tool-table cf-parts"><table><thead><tr>
-        ${TEXT.partHead.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>
-        ${parts.map(p => `<tr><td><span class="cf-dot" style="background:${p.colour}"></span>`
-          + `${escape(partName(p.name))}</td>`
-          + `<td>${num(p.from)}–${num(p.to)}</td><td>${num(p.sequence.length)} nt</td>`
-          + `<td class="pd-mono cf-part-seq">${escape(short(p.sequence))}</td></tr>`).join('')}
-      </tbody></table></div>
-    </details>
     <details class="tool-help">
       <summary>${TEXT.secondPcr}</summary>
       <div class="tool-table"><table><tbody>
@@ -541,10 +528,6 @@ function folds(r, parts, coloured, u){
       <p class="cf-seq">${coloured}</p>
     </details>`;
 }
-
-// A long part is shown by its two ends: the whole of it is in the template below.
-const short = (s, keep = 24) => s.length <= keep * 2 + 1
-  ? s : `${s.slice(0, keep)}…${s.slice(-keep)}`;
 
 function specificityPanel(r){
   const s = r.specificity;
