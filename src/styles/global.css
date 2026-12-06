@@ -1425,8 +1425,9 @@ footer {
   margin-bottom: var(--space-5);
 }
 
+/* Only the space below changes, so the heading does not move when it opens. */
 .tool-fold:not([open]) {
-  padding-block: var(--space-6);
+  padding-bottom: var(--space-6);
 }
 
 .tool-footer {
