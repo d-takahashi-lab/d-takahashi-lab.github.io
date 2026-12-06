@@ -4,8 +4,10 @@
 // in silico PCR against the reference.
 import {runPrimer3, pairs} from './primer3.js';
 import {reverseComplement, cleanSequence, parseFasta} from './sequence.js';
+import {ENSEMBL, geneUrl, cdnaUrl, CDNA_FILES} from './ensembl.js';
 
 export {reverseComplement, cleanSequence, parseFasta};
+export {ENSEMBL, geneUrl, cdnaUrl, CDNA_FILES};
 
 export const VERSION = '1.0';
 
@@ -60,19 +62,8 @@ export const SEARCH_DEFAULTS = {
   spliceVariants: false,
 };
 
-/* ---------- Ensembl (TAIR10, Araport11 annotation) ---------- */
-export const ENSEMBL = 'https://rest.ensembl.org';
-export const geneUrl = id => `${ENSEMBL}/lookup/id/${id}?expand=1;content-type=application/json`;
-export const cdnaUrl = id => `${ENSEMBL}/sequence/id/${id}?type=cdna;content-type=application/json`;
-// All cDNA of one species, from the Ensembl Plants/Ensembl file server (gzip, CORS allowed).
-export const CDNA_FILES = [
-  {
-    species: 'arabidopsis_thaliana',
-    name: 'Arabidopsis thaliana (TAIR10)',
-    url: 'https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants/current/fasta/arabidopsis_thaliana/cdna/Arabidopsis_thaliana.TAIR10.cdna.all.fa.gz',
-    size: 20 * 1024 * 1024,
-  },
-];
+/* ---------- Ensembl (TAIR10, Araport11 annotation). The addresses are in ensembl.js, so that the
+   other tools can use the same files. ---------- */
 
 // "AT1G01010", "At1g01010.1", or a gene name as it is written in Ensembl.
 export function parseGeneId(text){
