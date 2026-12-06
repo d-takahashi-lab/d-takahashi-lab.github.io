@@ -1,6 +1,7 @@
 import {VERSION as LT50_VERSION} from '../lib/lt50.js';
 import {VERSION as CELLSHAPE_VERSION} from '../lib/cellshape.js';
 import {VERSION as LEAFAREA_VERSION} from '../lib/leafarea.js';
+import {VERSION as TDNA_VERSION} from '../lib/tdna.js';
 // Research tools published on the site. Each tool has its own page at tools/<slug>/ in both languages.
 // Tool names are in English on both the Japanese and English pages, and used as they are for titles.
 // version and updated also appear in the tool's citation, so change them together with the tool.
@@ -43,6 +44,16 @@ export const tools:Tool[] = [
    {version:'1.2',date:'2026-11-21',ja:'緑の薄い暗い部分（葉柄や葉の縁）も、株につながっていれば含めるようにした（初期設定。背景の明るさの70%より暗い部分）。面積は以前の版より大きくなる',en:'Darker parts that are hardly green (petioles, leaf margins) are now included when connected to a plant (on by default: darker than 70% of the background brightness). Areas are larger than with earlier versions'},
    {version:'1.1',date:'2026-11-21',ja:'まとめて解析した結果に、撮影日時を横軸にした変化のグラフ（領域ごとの平均・株ごと）を追加。計算方法は変更なし',en:'Added a graph of the batch results against the date taken (mean per region or each plant). Calculations unchanged'},
    {version:'1.0',date:'2026-11-20',ja:'公開',en:'First release'},
+  ],
+ },
+ {
+  slug:'tdna', name:'T-DNA Primer Designer', version:TDNA_VERSION, updated:'2026-12-06',
+  summary:{
+   ja:'T-DNA挿入変異体（SALK・SAIL・GABI-Katなど）のジェノタイピング用プライマー（LP・RP）を、Primer3で設計します。シロイヌナズナはAGIコードや染色体上の位置から、ほかの生物はFASTAの配列から設計でき、フランキング配列を貼り付けると挿入位置と向きを自動で求めます。野生型とT-DNAのバンドの大きさも示します。',
+   en:'Design primers (LP and RP) with Primer3 for genotyping T-DNA insertion lines such as SALK, SAIL and GABI-Kat. Start from an AGI code or a chromosome position for Arabidopsis, or from a FASTA sequence for any species; paste the flanking sequence to find the insertion site and its direction automatically. The sizes of the wild-type and T-DNA bands are shown.',
+  },
+  history:[
+   {version:'1.0',date:'2026-12-06',ja:'公開',en:'First release'},
   ],
  },
 ];

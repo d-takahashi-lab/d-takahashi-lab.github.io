@@ -2114,6 +2114,108 @@ footer {
   cursor: pointer;
 }
 
+/* Tools: primer design (T-DNA Primer Designer) */
+.pd-first {
+  margin-top: 0;
+}
+
+.pd-seq {
+  height: 160px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pd-short {
+  height: 110px;
+}
+
+.pd-small {
+  margin-top: var(--space-3);
+}
+
+.pd-border {
+  margin-top: var(--space-2);
+  font-family: Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.pd-border:empty {
+  display: none;
+}
+
+.pd-triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.pd-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pd-triple .tool-label {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.pd-triple label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.pd-triple .cs-input {
+  padding: 0 var(--space-2);
+}
+
+.pd-empty {
+  aspect-ratio: 760 / 260;
+}
+
+.pd-table tbody tr {
+  cursor: pointer;
+}
+
+.pd-table tbody tr.is-selected {
+  background: var(--surface);
+}
+
+.pd-table td,
+.pd-table th {
+  vertical-align: top;
+}
+
+.pd-mono {
+  font-family: Menlo, Consolas, monospace;
+  font-size: var(--text-meta);
+}
+
+.pd-pos {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  color: var(--muted);
+}
+
+.pd-after {
+  margin-top: var(--space-3);
+}
+
+.pd-h3 {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-body);
+}
+
+.pd-refs {
+  padding-left: 1.2em;
+}
+
+.pd-refs li + li {
+  margin-top: var(--space-2);
+}
+
 /* Breakpoints. 1100px is the single header breakpoint, so the English name and the menu never compete for space. */
 @media (max-width: 1100px) {
   .header-actions {

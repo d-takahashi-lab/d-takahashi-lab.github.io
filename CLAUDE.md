@@ -29,7 +29,7 @@
 - `public/`：元写真・元動画の置き場（非公開）。ここから縮小・変換して `site-public/` に置く。`public/` 全体を gitignore で除外している。
 - `work/`, `outputs/`：作業用スクリプト・画像（gitignore済み）。`.news-editor/` はローカル編集画面のバックアップ（gitignore済み）。
 - `scripts/news-editor/`：News投稿画面。公開サイトの `/admin/` で、研究室メンバーがブラウザから GitHub API 経由で `news.json`（と画像）を main に直接コミットする。
-- Tools（研究用ツール）：一覧は [src/data/tools.ts](src/data/tools.ts)（版・更新日・更新履歴。版と更新日は引用文にも出るので、ツールを変えたら一緒に上げる）。各ツールは `src/components/tools/` のページと、DOMを持たない計算部分 `src/lib/<tool>.js` に分け、計算部分は `tests/` でテストする（LT50はRのnlsの結果と照合済み）。ページには計算方法・引用のしかた・免責事項を日英で置く。ツールの例の画像は `site-public/images/tools/`（元画像は `public/tools/`）。TIFFは [src/lib/tiff.js](src/lib/tiff.js) で読む（ブラウザはSafari以外TIFFを読めないため）。
+- Tools（研究用ツール）：一覧は [src/data/tools.ts](src/data/tools.ts)（版・更新日・更新履歴。版と更新日は引用文にも出るので、ツールを変えたら一緒に上げる）。各ツールは `src/components/tools/` のページと、DOMを持たない計算部分 `src/lib/<tool>.js` に分け、計算部分は `tests/` でテストする（LT50はRのnlsの結果と照合済み）。ページには計算方法・引用のしかた・免責事項を日英で置く。ツールの例の画像は `site-public/images/tools/`（元画像は `public/tools/`）。TIFFは [src/lib/tiff.js](src/lib/tiff.js) で読む（ブラウザはSafari以外TIFFを読めないため）。プライマー設計（T-DNA Primer Designer）は Primer3 2.6.1 を WebAssembly にしたもの（`src/lib/primer3/`、生成物なので手で編集しない）を [src/lib/primer3.js](src/lib/primer3.js) から呼ぶ。ソースは `vendor/primer3/`（GPLv2、無改変）で、作り直すときは `scripts/primer3/build.sh`（要 Emscripten: `brew install emscripten`）。ネイティブ版と出力が一致することを `tests/fixtures/primer3/` で確かめている。シロイヌナズナの配列と遺伝子構造は Ensembl REST API（rest.ensembl.org）からブラウザで取得する。
 - `docs/design-system.md`：デザインの基準。
 
 ## ルール

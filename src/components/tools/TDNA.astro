@@ -1,0 +1,220 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageHeading from '../PageHeading.astro';
+import {tools,toolUrlBase} from '../../data/tools';
+import {choose,pageUrl,type Language} from '../../lib/i18n';
+import {BORDER_PRIMERS,DEFAULTS} from '../../lib/tdna.js';
+import {PRIMER3_VERSION} from '../../lib/primer3.js';
+interface Props{lang?:Language;}
+const {lang='ja'}=Astro.props;
+const en=lang==='en',t=(ja:string,english:string)=>choose(lang,ja,english);
+const tool=tools.find(x=>x.slug==='tdna')!;
+const year=tool.updated.slice(0,4);
+// Citations always point at the public domain, also in local builds.
+const url=toolUrlBase+pageUrl('tools/tdna',lang);
+const citationEn=`Takahashi D (${year}) T-DNA Primer Designer, version ${tool.version}. Laboratory of Stress and Adaptation Biology, Saitama University. ${url}`;
+const citationJa=`高橋大輔 (${year}) T-DNA Primer Designer, バージョン ${tool.version}. 埼玉大学 生命適応科学研究室. ${url}`;
+const collections=[...new Set(BORDER_PRIMERS.map(b=>b.collection))];
+const d=DEFAULTS;
+---
+<Layout lang={lang} title={tool.name} current="tools" alternateSlug="tools/tdna" description={tool.summary[lang]}>
+ <PageHeading lang={lang} title={tool.name} en={tool.name} meta={`v${tool.version} · ${tool.updated.replaceAll('-','.')}`} sections={[
+  {label:t('設計','Design'),href:'#calculator'},{label:t('計算方法','Method'),href:'#method'},
+  {label:t('引用のしかた','How to cite'),href:'#citation'},{label:t('免責事項','Disclaimer'),href:'#disclaimer'},
+ ]}/>
+ <div class="tool-page" id="tdna" data-version={tool.version} data-url={url}>
+ <section class="section tool-intro">
+  <p class="page-intro">{t('T-DNA挿入変異体のジェノタイピングに使うプライマー（LP・RP）を設計するツールです。挿入位置の両側からPrimer3でLPとRPを選び、野生型のバンド（LP+RP）とT-DNAのバンド（境界プライマー+RP）の大きさを示します。SALK・SAIL・GABI-Katの境界プライマーに対応し、シロイヌナズナはAGIコードや染色体上の位置から、ほかの生物はFASTAの配列から設計できます。','This tool designs primers (LP and RP) for genotyping T-DNA insertion lines. Primer3 picks LP and RP on either side of the insertion, and the sizes of the wild-type band (LP + RP) and the T-DNA band (border primer + RP) are shown. Border primers of SALK, SAIL and GABI-Kat lines are built in. For Arabidopsis, start from an AGI code or a position on a chromosome; for other species, from a sequence in FASTA format.')}</p>
+  <p class="body-note">{t('計算はすべてお使いのブラウザの中で行います。貼り付けた配列はどこにも送信されません。シロイヌナズナの配列を取り寄せるときだけ、AGIコード（または位置）をEnsembl Plantsに送ります。','All calculations run in your browser, and sequences you paste are never uploaded. Only when fetching an Arabidopsis sequence is the AGI code (or position) sent to Ensembl Plants.')}</p>
+ </section>
+
+ <section class="section tool-section" id="calculator" aria-label={t('設計','Design')}>
+  <div class="tool-grid">
+   <div class="tool-form">
+    <fieldset class="tool-options pd-first">
+     <legend>{t('配列','Sequence')}</legend>
+     <label><input type="radio" name="tdna-source" value="ath" checked/><span>{t('シロイヌナズナ（AGIコード・染色体上の位置から取り寄せる）','Arabidopsis (fetched from an AGI code or a chromosome position)')}</span></label>
+     <label><input type="radio" name="tdna-source" value="fasta"/><span>{t('FASTA（どの生物でも）','FASTA (any species)')}</span></label>
+    </fieldset>
+    <div class="cs-pair" id="tdna-ath">
+     <label class="tool-label" for="tdna-locus">{t('AGIコードまたは位置','AGI code or position')}</label>
+     <input type="text" id="tdna-locus" class="cs-input" spellcheck="false" autocomplete="off" placeholder="AT2G33600 / Chr2:14227984"/>
+    </div>
+    <div id="tdna-fasta-box" hidden>
+     <label class="tool-label" for="tdna-fasta">{t('ゲノム配列（FASTA。挿入位置の両側に1 kb以上）','Genomic sequence (FASTA; at least 1 kb on each side of the insertion)')}</label>
+     <textarea id="tdna-fasta" class="tool-data pd-seq" spellcheck="false" placeholder={'>gene\nATGGCTTCAACT…'}></textarea>
+     <div class="tool-buttons pd-small">
+      <label class="tool-button cs-file">{t('ファイルを読み込む','Open a file')}<input type="file" id="tdna-file" accept=".fa,.fasta,.fna,.fas,.txt,.seq"/></label>
+     </div>
+    </div>
+
+    <fieldset class="tool-options">
+     <legend>{t('挿入位置','Insertion site')}</legend>
+     <label><input type="radio" name="tdna-site" value="fst" checked/><span>{t('フランキング配列（FST）で指定','From the flanking sequence (FST)')}</span></label>
+     <label><input type="radio" name="tdna-site" value="position"/><span>{t('位置で指定','By position')}</span></label>
+    </fieldset>
+    <div id="tdna-fst-box">
+     <label class="tool-label" for="tdna-fst">{t('フランキング配列（T-DNAの境界から植物ゲノムへ向かって読んだ配列）','Flanking sequence (read from the T-DNA border into the plant genome)')}</label>
+     <textarea id="tdna-fst" class="tool-data pd-seq pd-short" spellcheck="false" placeholder="TGATGGAAAATATGTTGCACAAC…"></textarea>
+    </div>
+    <div id="tdna-position-box" hidden>
+     <div class="cs-pair">
+      <label class="tool-label" for="tdna-position" id="tdna-position-label">{t('挿入位置（染色体上の位置）','Insertion site (position on the chromosome)')}</label>
+      <input type="number" id="tdna-position" class="cs-input" min="1" step="1"/>
+     </div>
+     <div class="cs-pair">
+      <label class="tool-label" for="tdna-direction">{t('FSTが読む向き（RPを置く側）','Direction the FST reads (side of RP)')}</label>
+      <select id="tdna-direction" class="cs-select">
+       <option value="1">{t('位置が大きくなる方へ（右）','Towards higher positions (right)')}</option>
+       <option value="-1">{t('位置が小さくなる方へ（左）','Towards lower positions (left)')}</option>
+      </select>
+     </div>
+    </div>
+    <details class="tool-help">
+     <summary>{t('挿入位置と向きについて','About the insertion site and direction')}</summary>
+     <p>{t('FSTはT-DNAの境界（LB）から植物のゲノムへ向かって読んだ配列なので、その最初の塩基が挿入位置、読み進む側がRPを置く側になります。FSTを貼り付けると、位置と向きを自動で求めます。先頭に残ったベクターの配列は無視します。','An FST is read from the T-DNA border (LB) into the plant genome, so its first base marks the insertion site and the side it reads towards is where RP goes. Paste an FST to find both automatically; vector sequence left at its start is ignored.')}</p>
+     <p>{t('位置で指定する場合は、FSTの最初の塩基の位置と、FSTが読む向きを入れてください。シロイヌナズナでは染色体上の位置（TAIR10）、FASTAでは配列の先頭を1とする位置です。','To give a position, enter the position of the first base of the FST and the direction it reads: a position on the chromosome (TAIR10) for Arabidopsis, or counted from 1 at the start of the sequence for FASTA.')}</p>
+    </details>
+
+    <div class="cs-pair">
+     <label class="tool-label" for="tdna-border">{t('T-DNAの境界プライマー','T-DNA border primer')}</label>
+     <select id="tdna-border" class="cs-select">
+      {collections.map(c=><optgroup label={c}>
+       {BORDER_PRIMERS.filter(b=>b.collection===c).map(b=><option value={b.id} data-sequence={b.sequence} data-bpos={b.bpos}>{b.id}</option>)}
+      </optgroup>)}
+      <option value="custom">{t('その他（配列を入力）','Other (enter the sequence)')}</option>
+     </select>
+    </div>
+    <div class="cs-pair" id="tdna-custom-box" hidden>
+     <label class="tool-label" for="tdna-custom">{t('境界プライマーの配列（5′→3′）','Border primer sequence (5′→3′)')}</label>
+     <input type="text" id="tdna-custom" class="cs-input" spellcheck="false" autocomplete="off"/>
+    </div>
+    <p class="cs-note pd-border" id="tdna-border-seq"></p>
+    <div class="cs-pair">
+     <label class="tool-label" for="tdna-bpos">{t('BPos：境界プライマーから挿入位置までの距離 (bp)','BPos: distance from the border primer to the insertion site (bp)')}</label>
+     <input type="number" id="tdna-bpos" class="cs-input" min="0" step="1"/>
+    </div>
+
+    <details class="tool-help">
+     <summary>{t('プライマーの条件','Primer conditions')}</summary>
+     <div class="pd-triple">
+      <span class="tool-label">{t('長さ (nt)','Length (nt)')}</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="tdna-min-size" value={d.minSize} min="10" max="36"/></label>
+      <label>{t('最適','Opt')}<input type="number" class="cs-input" id="tdna-opt-size" value={d.optSize} min="10" max="36"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="tdna-max-size" value={d.maxSize} min="10" max="36"/></label>
+     </div>
+     <div class="pd-triple">
+      <span class="tool-label">Tm (℃)</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="tdna-min-tm" value={d.minTm} step="0.1"/></label>
+      <label>{t('最適','Opt')}<input type="number" class="cs-input" id="tdna-opt-tm" value={d.optTm} step="0.1"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="tdna-max-tm" value={d.maxTm} step="0.1"/></label>
+     </div>
+     <fieldset class="tool-options">
+      <label><input type="checkbox" id="tdna-match-tm" checked/><span>{t('最適Tmを境界プライマーのTmに合わせる（3本のTmをそろえる）','Set the optimum Tm to the Tm of the border primer (all three primers alike)')}</span></label>
+     </fieldset>
+     <div class="pd-triple">
+      <span class="tool-label">{t('GC含量 (%)・GCクランプ','GC content (%), GC clamp')}</span>
+      <label>{t('最小','Min')}<input type="number" class="cs-input" id="tdna-min-gc" value={d.minGc} min="0" max="100"/></label>
+      <label>{t('最大','Max')}<input type="number" class="cs-input" id="tdna-max-gc" value={d.maxGc} min="0" max="100"/></label>
+      <label>{t('クランプ','Clamp')}<input type="number" class="cs-input" id="tdna-gc-clamp" value={d.gcClamp} min="0" max="5"/></label>
+     </div>
+     <div class="pd-triple pd-four">
+      <span class="tool-label">{t('プライマーを置く範囲 (bp)','Where primers go (bp)')}</span>
+      <label>MaxN<input type="number" class="cs-input" id="tdna-maxn" value={d.maxN} min="0"/></label>
+      <label>Ext5<input type="number" class="cs-input" id="tdna-ext5" value={d.ext5} min="0"/></label>
+      <label>Ext3<input type="number" class="cs-input" id="tdna-ext3" value={d.ext3} min="0"/></label>
+      <label>pZone<input type="number" class="cs-input" id="tdna-zone" value={d.zone} min="36"/></label>
+     </div>
+     <p>{t('LPは挿入位置からMaxN+Ext5より外側のpZoneの範囲から、RPはFSTの側にExt3より外側のpZoneの範囲から選びます（SIGnALと同じ）。MaxNは、挿入に伴う欠失などで実際の挿入位置がFSTの位置からずれる分の見込みです。','LP is taken from a zone of pZone beyond MaxN + Ext5 from the insertion site, and RP from a zone of pZone beyond Ext3 on the FST side (as in SIGnAL). MaxN allows for the real insertion site lying away from the FST position, for example because of a deletion at the insertion.')}</p>
+     <fieldset class="tool-options">
+      <legend>{t('Tmなどの計算','Calculation of Tm and other values')}</legend>
+      <label><input type="radio" name="tdna-calculation" value="primer3" checked/><span>{t(`Primer3 ${PRIMER3_VERSION}の標準（SantaLucia 1998、塩補正あり。Primer-BLASTと同じ）`,`Primer3 ${PRIMER3_VERSION} defaults (SantaLucia 1998 with salt correction; as in Primer-BLAST)`)}</span></label>
+      <label><input type="radio" name="tdna-calculation" value="signal"/><span>{t('SIGnALと同じ（Breslauer 1986、塩補正なし。Tmが約3 ℃高く出る）','As in SIGnAL (Breslauer 1986 without salt correction; Tm about 3 °C higher)')}</span></label>
+     </fieldset>
+     <div class="cs-pair">
+      <label class="tool-label" for="tdna-count">{t('候補の数','Number of candidates')}</label>
+      <input type="number" class="cs-input" id="tdna-count" value={d.count} min="1" max="20"/>
+     </div>
+     <div class="tool-buttons pd-small"><button type="button" class="tool-button" id="tdna-reset">{t('条件を初期値に戻す','Reset conditions')}</button></div>
+    </details>
+
+    <div class="tool-buttons">
+     <button type="button" class="tool-button primary" id="tdna-run">{t('設計する','Design')}</button>
+     <button type="button" class="tool-button" id="tdna-sample">{t('例で試す（SALK_000002）','Try an example (SALK_000002)')}</button>
+     <button type="button" class="tool-button" id="tdna-clear">{t('消去','Clear')}</button>
+    </div>
+    <p class="tool-format" id="tdna-format" aria-live="polite"></p>
+    <p class="tool-message" id="tdna-message" role="status"></p>
+   </div>
+
+   <div class="tool-output">
+    <div class="tool-chart pd-map" id="tdna-map"><p class="tool-empty pd-empty">{t('配列と挿入位置を入れて「設計する」を押すと、ここにプライマーの位置が表示されます。','Enter a sequence and the insertion site, then press “Design” to see where the primers lie.')}</p></div>
+    <div class="tool-table" id="tdna-table"></div>
+    <p class="cs-note pd-after" id="tdna-note" hidden></p>
+    <div class="tool-buttons">
+     <button type="button" class="tool-button" id="tdna-copy" disabled>{t('結果をコピー（Excelに貼れる形式）','Copy results (for Excel)')}</button>
+     <button type="button" class="tool-button" id="tdna-svg" disabled>{t('図を保存（SVG）','Save map (SVG)')}</button>
+    </div>
+    <details class="tool-help">
+     <summary>{t('バンドの見かた','Reading the bands')}</summary>
+     <p>{t('LP+RPと境界プライマー+RPの2本のPCR（またはLP・RP・境界プライマーの3本を混ぜた1本のPCR）で判定します。野生型はLP+RPのバンドだけ、ホモ接合は境界プライマー+RPのバンドだけ、ヘテロ接合は両方のバンドが出ます。','Genotype with two PCRs, LP + RP and border primer + RP (or one PCR with all three primers). Wild type gives only the LP + RP band, homozygous lines only the border primer + RP band, and heterozygous lines both.')}</p>
+     <p>{t('T-DNAのバンドの大きさは「BPos＋挿入位置からRPまで」です。実際の挿入位置はFSTの位置から最大MaxNずれることがあるため、幅を持たせて示しています。BPosは境界プライマーの5′端から挿入位置までの距離で、挿入時にT-DNAの端が欠けると短くなります。','The T-DNA band is BPos plus the distance from the insertion site to RP. Because the real insertion may lie up to MaxN away from the FST position, a range is shown. BPos is the distance from the 5′ end of the border primer to the insertion site, and is shorter when the end of the T-DNA was lost on insertion.')}</p>
+    </details>
+   </div>
+  </div>
+ </section>
+
+ <section class="section tool-section" id="method">
+  <h2>{t('計算方法','Method')}</h2>
+  <p class="tool-prose">{t('論文の材料と方法に、次の説明を使えます。','You may use the following description in the methods section of a paper.')}</p>
+  {en
+   ?<p class="tool-prose">Primers for genotyping T-DNA insertion lines were designed with T-DNA Primer Designer version {tool.version} (Takahashi, {year}), which uses Primer3 version {PRIMER3_VERSION} (Untergasser et al., 2012). The insertion site was taken as the first plant base of the flanking sequence tag (FST). RP was placed on the side towards which the FST reads, and chosen from a {d.zone + 1}-bp zone starting {d.ext3} bp from the insertion site; LP was placed on the other side and chosen from a {d.zone + 1}-bp zone starting {d.maxN + d.ext5} bp from the insertion site (the layout of SIGnAL T-DNA Primer Design). The optimum Tm was set to the Tm of the T-DNA border primer.</p>
+   :<p class="tool-prose">T-DNA挿入変異体のジェノタイピング用プライマーは、T-DNA Primer Designer バージョン{tool.version}（高橋, {year}）で設計した。このツールはPrimer3 バージョン{PRIMER3_VERSION}（Untergasser et al., 2012）を用いる。フランキング配列（FST）の最初の植物の塩基を挿入位置とし、FSTが読む側にRPを、反対側にLPを置いた。RPは挿入位置から{d.ext3} bp離れた{d.zone + 1} bpの範囲から、LPは挿入位置から{d.maxN + d.ext5} bp離れた{d.zone + 1} bpの範囲から選んだ（SIGnAL T-DNA Primer Designと同じ配置）。最適Tmは、T-DNAの境界プライマーのTmとした。</p>}
+  <p class="tool-prose">{t('条件を変えた場合は、その値に合わせて書き換えてください。','If you changed the conditions, adjust the description accordingly.')}</p>
+  <p class="body-note">{t('Primer3は、公開されているソースコード（バージョン2.6.1）を変更せずにWebAssemblyに変換して使っています。Primer3に付属するテスト入力34件で、通常のビルドと出力が完全に一致することを確認しています。SALK_000002では、SIGnALと同じ計算方法を選ぶと、SIGnALが示すプライマーのTm・プライマーを選ぶ範囲・T-DNAのバンドの大きさ（561–861 bp）が一致します。','Primer3 is the unmodified source code of version 2.6.1 compiled to WebAssembly. Its output was checked to be identical to the ordinary build for the 34 test inputs that come with Primer3. For SALK_000002, with the SIGnAL calculation selected, the Tm of SIGnAL’s primers, the zones primers are taken from and the size of the T-DNA band (561–861 bp) agree with SIGnAL.')}</p>
+  <h3 class="pd-h3">{t('境界プライマーとBPos','Border primers and BPos')}</h3>
+  <div class="tool-table">
+   <table>
+    <thead><tr><th>{t('系統','Collection')}</th><th class="cs-left">{t('プライマー','Primer')}</th><th class="cs-left">{t('配列 (5′→3′)','Sequence (5′→3′)')}</th><th>BPos (bp)</th></tr></thead>
+    <tbody>{BORDER_PRIMERS.map(b=><tr><th>{b.collection}</th><td class="cs-left">{b.id}</td><td class="cs-left pd-mono">{b.sequence}</td><td>{b.bpos}</td></tr>)}</tbody>
+   </table>
+  </div>
+  <p class="body-note">{t('配列はSIGnALとGABI-Katの資料によります。BPosは目安です。LBb1.3の110 bpはSIGnALの値です。SALK（pBIN-pROK2）とSAIL（pCSA110・pDAP101）のT-DNAは左境界のまわりの配列が同じなので、ほかのプライマーはベクター上の位置の差から同じ基準で求めました。GABI-Kat（pAC161, GenBank AJ537514）は、プライマーから左境界の25 bp反復配列までの距離です。実際の大きさはラインごとに違うので、必要に応じて書き換えてください。','Sequences are from SIGnAL and GABI-Kat. BPos values are estimates. 110 bp for LBb1.3 is SIGnAL’s value. The SALK (pBIN-pROK2) and SAIL (pCSA110, pDAP101) T-DNAs share the sequence around the left border, so the other primers were measured on the same basis from their positions on the vectors. For GABI-Kat (pAC161, GenBank AJ537514), BPos is the distance from the primer to the 25-bp left border repeat. Actual sizes differ from line to line; change the value as needed.')}</p>
+  <h3 class="pd-h3">{t('文献','References')}</h3>
+  <ul class="tool-prose pd-refs">
+   <li>Untergasser A, Cutcutache I, Koressaar T, Ye J, Faircloth BC, Remm M, Rozen SG (2012) Primer3—new capabilities and interfaces. Nucleic Acids Res 40: e115</li>
+   <li>Alonso JM, Stepanova AN, Leisse TJ, et al. (2003) Genome-wide insertional mutagenesis of <i>Arabidopsis thaliana</i>. Science 301: 653–657</li>
+   <li>Sessions A, Burke E, Presting G, et al. (2002) A high-throughput Arabidopsis reverse genetics system. Plant Cell 14: 2985–2994</li>
+   <li>Kleinboelting N, Huep G, Kloetgen A, Viehoever P, Weisshaar B (2012) GABI-Kat SimpleSearch: new features of the <i>Arabidopsis thaliana</i> T-DNA mutant database. Nucleic Acids Res 40: D1211–D1215</li>
+   <li>SIGnAL T-DNA Primer Design (Salk Institute Genomic Analysis Laboratory). http://signal.salk.edu/tdnaprimers.2.html</li>
+  </ul>
+ </section>
+
+ <section class="section tool-section" id="citation">
+  <h2>{t('引用のしかた','How to cite')}</h2>
+  <p class="tool-prose">{t('このツールで設計したプライマーを論文や発表に使う場合は、次のように引用してください。あわせてPrimer3（Untergasser et al., 2012）も引用してください。末尾の参照日は、お使いになった日付に置き換えてください。','If you use primers designed with this tool in a paper or presentation, please cite it as follows, together with Primer3 (Untergasser et al., 2012). Replace the access date with the date you used it.')}</p>
+  <div class="tool-citation">
+   <p id="tdna-cite-en" lang="en" data-citation={citationEn}>{citationEn} (accessed <span data-today>{tool.updated}</span>)</p>
+   {!en&&<p id="tdna-cite-ja" data-citation={citationJa}>{citationJa}（参照 <span data-today>{tool.updated}</span>）</p>}
+  </div>
+  <div class="tool-buttons">
+   <button type="button" class="tool-button" data-copy="tdna-cite-en">{t('英語の引用文をコピー','Copy citation')}</button>
+   {!en&&<button type="button" class="tool-button" data-copy="tdna-cite-ja">日本語の引用文をコピー</button>}
+  </div>
+  <p class="body-note">{t('コピーした結果にも、設計に使ったバージョンと条件が記録されます。','Copied results also record the version and conditions used.')}</p>
+ </section>
+
+ <section class="section tool-section" id="disclaimer">
+  <h2>{t('免責事項','Disclaimer')}</h2>
+  <p class="tool-prose">{t('このツールは研究の補助を目的として、現状のまま無償で提供しています。設計したプライマーで目的のバンドが得られることや、計算結果の正確性、特定の目的への適合性は保証しません。プライマーはゲノム上のほかの場所に結合しないかを確かめ（BLASTなど）、野生型とともに試してからお使いください。本ツールの利用によって生じたいかなる損害についても、作成者および埼玉大学 生命適応科学研究室は責任を負いません。ツールの内容は予告なく変更することがあります。','This tool is provided free of charge, as is, to support research. We make no warranty that the primers give the expected bands, nor as to the accuracy of the results or their fitness for any particular purpose. Check that the primers do not bind elsewhere in the genome (for example with BLAST) and test them alongside the wild type before relying on them. The author and the Laboratory of Stress and Adaptation Biology, Saitama University, accept no liability for any loss or damage arising from the use of this tool. The tool may change without notice.')}</p>
+  <p class="tool-prose">{t('Primer3はGNU General Public License バージョン2で公開されています。このサイトで使っているPrimer3のソースコードとライセンスは、','Primer3 is distributed under the GNU General Public License, version 2. The Primer3 source code used on this site and its licence are in ')}<a class="text-link" href="https://github.com/d-takahashi-lab/d-takahashi-lab.github.io/tree/main/vendor/primer3">{t('サイトのリポジトリ（vendor/primer3）','the site’s repository (vendor/primer3)')}</a>{t('にあります。','.')}</p>
+  <dl class="tool-history">
+   {tool.history.map(h=><div><dt>v{h.version}</dt><dd><time datetime={h.date}>{h.date.replaceAll('-','.')}</time>　{en?h.en:h.ja}</dd></div>)}
+  </dl>
+  <a class="text-link" href={pageUrl('tools',lang)}>{t('ツール一覧','All tools')} →</a>
+ </section>
+ </div>
+</Layout>
+<script>
+ import '../../lib/tdna-page.js';
+</script>
