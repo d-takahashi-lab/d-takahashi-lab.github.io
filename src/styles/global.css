@@ -2391,8 +2391,6 @@ footer {
   flex-wrap: wrap;
   gap: var(--space-4);
   align-items: baseline;
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-meta);
 }
 
 .cf-counts:empty {

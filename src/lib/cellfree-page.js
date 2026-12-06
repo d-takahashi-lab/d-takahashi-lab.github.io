@@ -60,11 +60,19 @@ const TEXT = en ? {
   specHead: ['Reference', '', 'Forward', 'Reverse', 'Mismatches F/R', '3′ end', 'Product'],
   onTarget: 'on target', offTarget: 'off target',
   primerLabel: 'primer', referenceLabel: 'reference',
-  copyTemplate: 'Copy the template', copyPrimers: 'Copy both primers', copyProtein: 'Copy the protein',
-  saveMap: 'Save the map (SVG)',
-  files: ['Primer table (CSV)', 'Primer table (TSV)', 'Specificity (CSV)', 'Primers (FASTA)',
-    'PCR products (FASTA)', 'Proteins (FASTA)', 'Order list (CSV)', 'Project (JSON)'],
-  empty: 'Paste a coding sequence and press “Design” to see the primers and the expression template here.',
+  files: ['Primer table (CSV)', 'Specificity (CSV)', 'Primers (FASTA)', 'PCR products (FASTA)',
+    'Proteins (FASTA)', 'Order list (CSV)', 'Project (JSON)'],
+  copies: ['Copy the template', 'Copy both primers', 'Copy the protein'],
+  copied: 'Copied',
+  and: ', ',
+  specTitle: id => `What the primers for ${id} would amplify`,
+  footer: (v, url, date, condition, conditions, ref) =>
+    `Designed with Cell-Free Primer Designer version ${v} (${url}) on ${date}. Template: condition ${condition}. `
+    + `Melting temperatures: ${conditions}. `
+    + (ref ? `Cross-amplification checked against ${ref.name} (${num(ref.entries.length)} sequences). `
+      : 'Cross-amplification not checked. ')
+    + 'The common reverse primer and the short 3′-UTR of condition B have not yet been tested at the bench.',
+  empty: 'Enter a coding sequence, then press “Design” to see how the expression template is put together.',
 } : {
   nothingRead: 'まだ何も読み込まれていません。',
   read: n => `${num(n)}本の配列を読み込みました。`,
@@ -105,11 +113,19 @@ const TEXT = en ? {
   specHead: ['参照配列', '', 'フォワード', 'リバース', 'ミスマッチ F/R', '3′末端', '産物'],
   onTarget: '目的', offTarget: '目的外',
   primerLabel: 'プライマー', referenceLabel: '参照配列',
-  copyTemplate: '鋳型をコピー', copyPrimers: 'プライマー2本をコピー', copyProtein: 'タンパク質をコピー',
-  saveMap: '図を保存（SVG）',
-  files: ['プライマーの表（CSV）', 'プライマーの表（TSV）', '特異性（CSV）', 'プライマー（FASTA）',
-    'PCR産物（FASTA）', 'タンパク質（FASTA）', '発注リスト（CSV）', '設計の記録（JSON）'],
-  empty: 'コード配列（CDS）を貼り付けて「設計する」を押すと、プライマーと発現鋳型がここに表示されます。',
+  files: ['プライマーの表（CSV）', '特異性（CSV）', 'プライマー（FASTA）', 'PCR産物（FASTA）',
+    'タンパク質（FASTA）', '発注リスト（CSV）', '設計の記録（JSON）'],
+  copies: ['鋳型をコピー', 'プライマー2本をコピー', 'タンパク質をコピー'],
+  copied: 'コピーしました',
+  and: '、',
+  specTitle: id => `${id}のプライマーが増やしうる配列`,
+  footer: (v, url, date, condition, conditions, ref) =>
+    `Cell-Free Primer Designer バージョン${v}（${url}）で${date}に設計。鋳型は条件${condition}。`
+    + `Tmの計算条件：${conditions}。`
+    + (ref ? `交差増幅は${ref.name}（${num(ref.entries.length)}本）に対して確認。`
+      : '交差増幅は確認していない。')
+    + '共通リバースプライマーと条件Bの短い3′-UTRは、実験ではまだ検証していない。',
+  empty: 'コード配列（CDS）を入れて「設計する」を押すと、ここに発現鋳型の組み立てが表示されます。',
 };
 
 const REASONS = en ? {
@@ -166,7 +182,7 @@ function showTargets(){
   if (!list.length){ box.innerHTML = `<p class="cs-note">${TEXT.nothingRead}</p>`; return; }
   const rows = list.slice(0, 50).map(t => {
     const i = t.info;
-    const notes = i.notes.map(n => NOTES[n] || n).join('、');
+    const notes = i.notes.map(n => NOTES[n] || n).join(TEXT.and);
     return `<tr><td class="pd-mono">${escape(t.id)}</td><td>${num(i.length)} bp</td>`
       + `<td>${num(i.proteinLength)} aa</td><td>${i.gc.toFixed(1)} %</td>`
       + `<td>${escape(i.startCodon)} / ${escape(i.stopCodon || '—')}</td>`
@@ -407,23 +423,24 @@ const grade = g => `<span class="${gradeClass(g)}">${g}</span>`;
 
 function render(){
   const empty = !results.length;
-  $('export').hidden = empty;
-  $('detail').hidden = empty;
+  $('copy').disabled = empty;
+  $('svg').disabled = empty;
   if (empty){
-    $('table').innerHTML = `<p class="tool-empty">${TEXT.empty}</p>`;
-    $('counts').innerHTML = '';
+    $('map').innerHTML = `<p class="tool-empty pd-empty">${TEXT.empty}</p>`;
+    $('table').innerHTML = '';
+    $('counts').textContent = '';
+    $('detail').innerHTML = '';
+    exportButtons();
     return;
   }
   const counts = {PASS: 0, WARNING: 0, FAIL: 0};
   for (const r of results) counts[r.error ? 'FAIL' : r.grade] = (counts[r.error ? 'FAIL' : r.grade] || 0) + 1;
-  $('counts').innerHTML = GRADES.map(g => `<span>${grade(g)} ${counts[g] || 0}</span>`).join('')
-    + `<span class="cs-note">${reference ? TEXT.checkedAgainst(escape(reference.name)) : TEXT.notChecked}</span>`;
 
   const rows = results.map((r, i) => {
     if (r.error) return `<tr data-i="${i}"><td class="pd-mono">${escape(r.id)}</td>`
       + `<td>${grade('FAIL')}</td><td colspan="6">${escape(r.error)}</td></tr>`;
     const off = r.specificity?.evaluated ? num(r.specificity.offTarget.length) : '—';
-    const notes = (r.primers?.reasons || r.reasons || []).map(reason).join('、');
+    const notes = (r.primers?.reasons || r.reasons || []).map(reason).join(TEXT.and);
     return `<tr data-i="${i}" class="${i === selected ? 'is-selected' : ''}">`
       + `<td class="pd-mono">${escape(r.id)}</td>`
       + `<td>${grade(r.grade)}</td>`
@@ -432,14 +449,28 @@ function render(){
       + `<td>${r.forwardPrimer.tm.toFixed(1)} / ${r.reversePrimer.tm.toFixed(1)}</td>`
       + `<td>${num(r.template.length)} bp</td><td>${off}</td><td>${escape(notes)}</td></tr>`;
   }).join('');
-  $('table').innerHTML = `<div class="tool-table pd-table"><table><thead><tr>`
+  $('table').innerHTML = `<table><thead><tr>`
     + TEXT.columns.map(h => `<th>${h}</th>`).join('')
-    + `</tr></thead><tbody>${rows}</tbody></table></div>`;
+    + `</tr></thead><tbody>${rows}</tbody></table>`;
   for (const tr of $('table').querySelectorAll('tbody tr')){
     tr.addEventListener('click', () => { selected = Number(tr.dataset.i); render(); });
   }
+  $('counts').innerHTML = GRADES.map(g => `<span>${grade(g)} ${counts[g] || 0}</span>`).join('')
+    + `<span>${reference ? TEXT.checkedAgainst(escape(reference.name)) : TEXT.notChecked}</span>`;
+  map();
   detail();
   exportButtons();
+}
+
+// The selected target, drawn as the other tools draw their map: at the top of the results.
+function map(){
+  const r = results[selected];
+  if (!r || r.error){ $('map').innerHTML = `<p class="tool-empty pd-empty">${TEXT.empty}</p>`; return; }
+  const legend = sequenceParts(r.template).map(p =>
+    `<span class="cf-key"><span class="cf-dot" style="background:${p.colour}"></span>`
+    + `${escape(p.name)} (${num(p.from)}–${num(p.to)})</span>`).join('');
+  $('map').innerHTML = templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer})
+    + `<p class="cf-legend">${legend}</p>`;
 }
 
 function detail(){
@@ -450,8 +481,6 @@ function detail(){
     return;
   }
   const parts = sequenceParts(r.template);
-  const legend = parts.map(p => `<span class="cf-key"><span class="cf-dot" style="background:${p.colour}"></span>`
-    + `${escape(p.name)} (${num(p.from)}–${num(p.to)})</span>`).join('');
   const coloured = parts.map(p => `<span style="color:${p.colour}">${escape(p.sequence)}</span>`).join('');
   const primerRow = (name, p) => `<tr><td>${name}</td><td class="pd-mono">${escape(p.sequence)}</td>`
     + `<td>${p.length} nt</td><td class="pd-mono">${escape(p.annealing)}</td>`
@@ -461,8 +490,6 @@ function detail(){
   box.innerHTML = `
     <p class="cs-note">${escape(r.id)} — ${TEXT.expressed(r.region.protein.length, r.template.check.protein.length)}
       ${r.advice ? `<br/><b>${escape(r.advice)}</b>` : ''}</p>
-    <div class="tool-chart">${templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer})}</div>
-    <p class="cf-legend">${legend}</p>
     <h3 class="pd-h3">${TEXT.primers}</h3>
     <div class="tool-table"><table><thead><tr>${TEXT.primerHead.map(h => `<th>${h}</th>`).join('')}</tr></thead>
       <tbody>
@@ -482,14 +509,7 @@ function detail(){
       ${r.sameProtein === false ? ` <b>${TEXT.differs}</b>` : ''}</p>
     ${specificityPanel(r)}
     <h3 class="pd-h3">${TEXT.templateOf(escape(r.template.condition), r.template.length)}</h3>
-    <p class="cf-seq">${coloured}</p>
-    <div class="tool-buttons">
-      <button type="button" class="tool-button" data-copy="template">${TEXT.copyTemplate}</button>
-      <button type="button" class="tool-button" data-copy="primers">${TEXT.copyPrimers}</button>
-      <button type="button" class="tool-button" data-copy="protein">${TEXT.copyProtein}</button>
-      <button type="button" class="tool-button" data-copy="svg">${TEXT.saveMap}</button>
-    </div>`;
-  for (const b of box.querySelectorAll('[data-copy]')) b.addEventListener('click', () => take(b.dataset.copy, r));
+    <p class="cf-seq">${coloured}</p>`;
 }
 
 function specificityPanel(r){
@@ -522,16 +542,25 @@ function alignmentHtml(a){
   return `${escape(a.primer)}  ${TEXT.primerLabel}\n${escape(a.marks)}\n${marked}  ${TEXT.referenceLabel}\n`;
 }
 
-/* ---------- taking things away ---------- */
+/* ---------- taking things away ----------
+   Two buttons sit with the results, as on every other tool of this site: the table in a form that can
+   be pasted into a spreadsheet, and the picture as SVG. Everything else — the files a large design
+   needs — is folded away under them. */
 
-function take(what, r){
-  const text = what === 'template' ? r.template.sequence
-    : what === 'primers' ? `${r.id}_CFS_F\t${r.forwardPrimer.sequence}\n${r.id}_CFS_R\t${r.reversePrimer.sequence}`
-    : what === 'protein' ? r.template.check.protein
-    : null;
-  if (text !== null){ navigator.clipboard?.writeText(text); return; }
-  download(`${r.id}_template.svg`,
-    templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer}), 'image/svg+xml');
+async function copyText(text, button){
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+  const label = button.textContent;
+  button.textContent = TEXT.copied;
+  setTimeout(() => { button.textContent = label; }, 1200);
 }
 
 function download(name, text, type = 'text/plain'){
@@ -542,6 +571,32 @@ function download(name, text, type = 'text/plain'){
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// The whole design as one table, with the specificity of the selected target under it.
+function resultsText(){
+  const lines = [PRIMER_COLUMNS.map(c => c.label).join('\t')];
+  for (const row of primerRows(results)){
+    lines.push(PRIMER_COLUMNS.map(c => row[c.key] ?? '').join('\t'));
+  }
+  const r = results[selected];
+  if (r?.specificity?.evaluated && r.specificity.products.length){
+    lines.push('', TEXT.specTitle(r.id), TEXT.specHead.join('\t'));
+    for (const p of r.specificity.products){
+      lines.push([p.id, p.onTarget ? TEXT.onTarget : TEXT.offTarget,
+        `${p.forward.from}–${p.forward.to} (${p.forward.strand})`,
+        `${p.reverse.from}–${p.reverse.to} (${p.reverse.strand})`,
+        `${p.forward.mismatches} / ${p.reverse.mismatches}`, p.endMismatches, p.size].join('\t'));
+    }
+  }
+  lines.push('', TEXT.footer(root.dataset.version, root.dataset.url, today, $('condition').value,
+    tmConditions(settings()), reference));
+  return lines.join('\n');
+}
+
+const selectedMap = () => {
+  const r = results[selected];
+  return templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer});
+};
+
 function exportButtons(){
   const context = () => ({
     version: VERSION,
@@ -550,9 +605,9 @@ function exportButtons(){
   });
   const order = () => orderRows(results, {system, condition: $('condition').value,
     includeCommon: !$('have-common').checked});
+  const r = () => results[selected];
   const files = [
     () => ['primers.csv', toCsv(primerRows(results), PRIMER_COLUMNS)],
-    () => ['primers.tsv', toTsv(primerRows(results), PRIMER_COLUMNS)],
     () => ['specificity.csv', specificityCsv(results)],
     () => ['primers.fa', primerFasta(results)],
     () => ['products.fa', productFasta(results)],
@@ -560,10 +615,21 @@ function exportButtons(){
     () => ['order.csv', toCsv(order(), ORDER_COLUMNS)],
     () => ['project.json', projectJson(results, context())],
   ];
-  $('export-buttons').innerHTML = TEXT.files
-    .map((name, i) => `<button type="button" class="tool-button" data-file="${i}">${name}</button>`).join('');
+  const copies = [
+    () => r().template.sequence,
+    () => `${r().id}_CFS_F\t${r().forwardPrimer.sequence}\n${r().id}_CFS_R\t${r().reversePrimer.sequence}`,
+    () => r().template.check.protein,
+  ];
+  const off = results.length ? '' : ' disabled';
+  $('export-buttons').innerHTML = [
+    ...TEXT.files.map((name, i) => `<button type="button" class="tool-button" data-file="${i}"${off}>${name}</button>`),
+    ...TEXT.copies.map((name, i) => `<button type="button" class="tool-button" data-text="${i}"${off}>${name}</button>`),
+  ].join('');
   for (const b of $('export-buttons').querySelectorAll('[data-file]')){
     b.addEventListener('click', () => download(...files[Number(b.dataset.file)]()));
+  }
+  for (const b of $('export-buttons').querySelectorAll('[data-text]')){
+    b.addEventListener('click', () => copyText(copies[Number(b.dataset.text)](), b));
   }
 }
 
@@ -584,12 +650,35 @@ const EXAMPLE = '>AT3G04120.1 GAPC1 (cytosolic GAPDH)\n'
   + 'ATTTTTGACGCCAAGGCTGGAATTGCATTGAGCGACAAGTTTGTGAAATTGGTGTCATGGTACGACAACGAATGGGGTTAC\n'
   + 'AGTTCCCGTGTGGTCGACTTGATCGTCCACATGTCAAAGGCCTAA\n';
 
+function resetConditions(){
+  const d = DEFAULTS, p = PREFERRED, q = SEARCH_DEFAULTS;
+  const set = {
+    'min-length': p.minLength, 'max-length': p.maxLength,
+    'min-tm': p.minTm, 'opt-tm': d.optTm, 'max-tm': p.maxTm, 'tm-diff': p.maxTmDiff,
+    'min-gc': p.minGc, 'max-gc': p.maxGc, 'max-oligo': d.maxOligoLength,
+    monovalent: d.monovalent, divalent: d.divalent, dntp: d.dntp, oligo: d.oligo,
+    'max-mismatches': q.maxMismatches, 'max-end-mismatches': q.maxEndMismatches,
+    'min-product': q.minProduct, 'max-product': q.maxProduct,
+  };
+  for (const [id, v] of Object.entries(set)) $(id).value = v;
+}
+
 $('targets').addEventListener('input', showTargets);
 $('run').addEventListener('click', run);
 $('stop').addEventListener('click', () => { stopped = true; });
-$('sample').addEventListener('click', () => { $('targets').value = EXAMPLE; showTargets(); });
+$('reset').addEventListener('click', resetConditions);
+// As on the other tools, the example fills the form and designs straight away.
+$('sample').addEventListener('click', () => {
+  $('targets').value = EXAMPLE;
+  showTargets();
+  run();
+});
 $('clear').addEventListener('click', () => {
   $('targets').value = ''; results = []; showTargets(); render();
+});
+$('copy').addEventListener('click', () => copyText(resultsText(), $('copy')));
+$('svg').addEventListener('click', () => {
+  download(`${results[selected].id}_template.svg`, selectedMap(), 'image/svg+xml');
 });
 $('have-common').addEventListener('change', exportButtons);
 $('mode').addEventListener('change', () => {
@@ -614,7 +703,7 @@ for (const span of root.querySelectorAll('[data-today]')) span.textContent = tod
 for (const button of root.querySelectorAll('[data-copy^="cf-cite"]')){
   button.addEventListener('click', () => {
     const p = document.getElementById(button.dataset.copy);
-    navigator.clipboard?.writeText(p.dataset.citation + (en ? ` (accessed ${today})` : `（参照 ${today}）`));
+    copyText(p.dataset.citation + (en ? ` (accessed ${today})` : `（参照 ${today}）`), button);
   });
 }
 

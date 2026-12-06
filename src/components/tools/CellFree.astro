@@ -33,8 +33,6 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
     <textarea id="cf-targets" class="tool-data pd-seq" spellcheck="false" placeholder={'>AT3G04120.1\nATGGCTGACAAGAAGATTAGGATC…'}></textarea>
     <div class="tool-buttons pd-small">
      <label class="tool-button cs-file">{t('ファイルを読み込む','Open a file')}<input type="file" id="cf-file" accept=".fa,.fasta,.fna,.fas,.txt,.seq"/></label>
-     <button type="button" class="tool-button" id="cf-sample">{t('例で試す（GAPDH）','Try an example (GAPDH)')}</button>
-     <button type="button" class="tool-button" id="cf-clear">{t('消去','Clear')}</button>
     </div>
     <div id="cf-targets-read" class="pd-after"></div>
 
@@ -120,6 +118,7 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
       <label>{t('プライマー (nM)','Primer (nM)')}<input type="number" class="cs-input" id="cf-oligo" value={d.oligo} step="any"/></label>
      </div>
      <p class="cs-note pd-after">{t('初期値はNCBI Primer-BLASTの既定値です。そのため、Primer-BLASTが示すTmとそのまま比べられます。','The defaults are those of NCBI Primer-BLAST, so the temperatures can be compared with it directly.')}</p>
+     <div class="tool-buttons pd-small"><button type="button" class="tool-button" id="cf-reset">{t('条件を初期値に戻す','Reset conditions')}</button></div>
     </details>
 
     <details class="tool-help">
@@ -151,7 +150,9 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
 
     <div class="tool-buttons">
      <button type="button" class="tool-button primary" id="cf-run">{t('設計する','Design')}</button>
-     <button type="button" class="tool-button" id="cf-stop" disabled>{t('中止','Stop')}</button>
+     <button type="button" class="tool-button" id="cf-sample">{t('例で試す（GAPDH）','Try an example (GAPDH)')}</button>
+     <button type="button" class="tool-button" id="cf-clear">{t('消去','Clear')}</button>
+     <button type="button" class="tool-button" id="cf-stop" disabled>{t('止める','Stop')}</button>
     </div>
     <div class="pd-progress" id="cf-run-progress" hidden><div id="cf-run-bar"></div></div>
     <p class="tool-format" id="cf-format" aria-live="polite"></p>
@@ -159,20 +160,25 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
    </div>
 
    <div class="tool-output">
-    <p class="cf-counts" id="cf-counts"></p>
-    <div id="cf-table"></div>
-    <div id="cf-detail" hidden></div>
-    <div id="cf-export" hidden>
-     <h3 class="pd-h3">{t('書き出し','Export')}</h3>
+    <div class="tool-chart pd-map" id="cf-map"><p class="tool-empty pd-empty">{t('コード配列（CDS）を入れて「設計する」を押すと、ここに発現鋳型の組み立てが表示されます。','Enter a coding sequence, then press “Design” to see how the expression template is put together.')}</p></div>
+    <div class="tool-table pd-table" id="cf-table"></div>
+    <p class="cs-note pd-after cf-counts" id="cf-counts"></p>
+    <div id="cf-detail"></div>
+    <div class="tool-buttons">
+     <button type="button" class="tool-button" id="cf-copy" disabled>{t('結果をコピー（Excelに貼れる形式）','Copy results (for Excel)')}</button>
+     <button type="button" class="tool-button" id="cf-svg" disabled>{t('図を保存（SVG）','Save map (SVG)')}</button>
+    </div>
+    <details class="tool-help" id="cf-export">
+     <summary>{t('そのほかの書き出し（CSV・FASTA・発注リスト）','Other files (CSV, FASTA, order list)')}</summary>
      <div class="tool-buttons" id="cf-export-buttons"></div>
      <fieldset class="tool-options">
       <label><input type="checkbox" id="cf-have-common"/><span>{t('共通プライマーはすでに持っている（発注リストに入れない）','I already have the common primers (leave them out of the order list)')}</span></label>
      </fieldset>
-     <p class="cs-note pd-after">{t('発注リストには、判定がFAILの配列は入りません。共通プライマーは1回だけ並びます。列の名前は発注先の注文票と照らし合わせてからお使いください。','The order list leaves out the sequences marked FAIL and lists the common primers once. Check the column names against your supplier’s order form before sending it.')}</p>
-    </div>
+     <p>{t('発注リストには、判定がFAILの配列は入りません。共通プライマーは1回だけ並びます。列の名前は発注先の注文票と照らし合わせてからお使いください。','The order list leaves out the sequences marked FAIL and lists the common primers once. Check the column names against your supplier’s order form before sending it.')}</p>
+    </details>
     <details class="tool-help">
      <summary>{t('結果の見かた','Reading the results')}</summary>
-     <p>{t('表の行を選ぶと、その配列の発現鋳型の図・プライマー・確認・特異性が下に表示されます。','Choose a row to show the map of its expression template, the primers, the checks and the specificity below.')}</p>
+     <p>{t('表の行を選ぶと、その配列の発現鋳型が上の図に、プライマー・確認・特異性・鋳型の配列が下に表示されます。','Choose a row to show the map of its expression template above, and the primers, the checks, the specificity and the template sequence below.')}</p>
      <p>{t('PASSは推奨条件に収まった組、WARNINGは拡張条件で見つかった組か、参照配列の中でほかの配列も増やす組です。FAILは条件に合う組がなかったもので、最良の候補と理由は表示しますが、発注リストには入れません。','PASS means the pair met the preferred conditions; WARNING means it was found only in the extended range, or it would amplify something else in the reference. FAIL means nothing met the conditions: the best candidate and the reasons are still shown, but it is left out of the order list.')}</p>
      <p>{t('構造スコアは、自己相補性・3′末端の相補性・ヘアピンの順に、対になる塩基の数を数えた粗い指標です（自由エネルギーではありません）。','The structure score counts paired bases for self-complementarity, 3′ end complementarity and hairpin, in that order. It is a crude count, not a free energy.')}</p>
     </details>
