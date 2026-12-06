@@ -1,7 +1,5 @@
-/* The picture and the files: the map of the expression template as SVG, and the tables, FASTA
-   and order list the Cell-Free Primer Designer writes out. No DOM here, so both can be tested. */
-
-import {VERSION} from './cellfree.js';
+/* What the Cell-Free Primer Designer shows of a design: the map of the expression template as SVG,
+   and the rows of the primer table. Both are plain values, so they can be tested without a browser. */
 
 /* ---------- the map ---------- */
 
@@ -104,35 +102,10 @@ export function sequenceParts(template){
   });
 }
 
-/* ---------- the files ---------- */
+/* ---------- the table ---------- */
 
-/* Files to take away: tables, FASTA and an order list. All plain strings, so they can be tested
-   without a browser and written to disk or handed to a Blob alike.
-
-   The Sigma order sheet is a CSV with the columns the order form asks for. The vendor's own template
-   file was not available when this was written, so the column names here are the ones from the
-   specification; check them against the current template before ordering. */
-
-
-const quote = value => {
-  const s = value === null || value === undefined ? '' : String(value);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-export const toCsv = (rows, columns, separator = ',') => [
-  columns.map(c => quote(c.label ?? c.key)).join(separator),
-  ...rows.map(row => columns.map(c => quote(typeof c.value === 'function' ? c.value(row) : row[c.key]))
-    .join(separator)),
-].join('\n') + '\n';
-
-export const toTsv = (rows, columns) => toCsv(rows, columns, '\t');
-
-export const toFasta = records => records
-  .map(r => `>${r.name}\n${(r.sequence.match(/.{1,60}/g) || []).join('\n')}`)
-  .join('\n') + '\n';
-
-/* One row per designed target, for the result table and for CSV/TSV. `results` are what
-   designTarget() returns, each with the id it was given. */
+/* The columns of the primer table: what goes on the screen, and what “Copy results” puts on the
+   clipboard. */
 export const PRIMER_COLUMNS = [
   {key: 'id', label: 'Gene ID'},
   {key: 'primerName', label: 'Primer name'},
@@ -181,116 +154,3 @@ export function primerRows(results){
   }
   return rows;
 }
-
-/* The common primers of the 2nd PCR, listed once however many targets there are. */
-export function commonPrimers(system, condition){
-  return [
-    system.secondPcrPrimers.SPU,
-    system.secondPcrPrimers.deSP6E01,
-    system.universalReverse[condition],
-  ].filter(p => p?.sequence).map(p => ({name: p.name, sequence: p.sequence}));
-}
-
-/* The order list. Gene-specific primers for every target, plus the common primers once — and those
-   only if they are not already on the shelf. */
-export const ORDER_COLUMNS = [
-  {key: 'name', label: 'Oligo name'},
-  {key: 'sequence', label: "Sequence (5'-3')"},
-  {key: 'length', label: 'Length'},
-  {key: 'scale', label: 'Synthesis scale'},
-  {key: 'purification', label: 'Purification'},
-  {key: 'delivery', label: 'Delivery'},
-  {key: 'concentration', label: 'Concentration'},
-  {key: 'tubes', label: 'Number of tubes'},
-  {key: 'modification', label: 'Modification'},
-];
-
-export const ORDER_DEFAULTS = {
-  scale: '25 nmol',
-  purification: 'Cartridge',
-  delivery: 'TE solution',
-  concentration: '100 µM',
-  tubes: 1,
-  modification: 'None',
-};
-
-export function orderRows(results, {system, condition = 'A', includeCommon = true, ...order} = {}){
-  const settings = {...ORDER_DEFAULTS, ...order};
-  const rows = [];
-  const seen = new Set();
-  const add = (name, sequence) => {
-    const key = sequence.toUpperCase();
-    if (seen.has(key)) return;   // the same oligo is never ordered twice
-    seen.add(key);
-    rows.push({name, sequence, length: sequence.length, ...settings});
-  };
-  for (const r of results){
-    if (r.error || !r.forwardPrimer || r.grade === 'FAIL') continue;
-    add(`${r.id}_CFS_F`, r.forwardPrimer.sequence);
-    add(`${r.id}_CFS_R`, r.reversePrimer.sequence);
-  }
-  if (includeCommon && system) for (const p of commonPrimers(system, condition)) add(p.name, p.sequence);
-  return rows;
-}
-
-/* Everything about a run, as one file that can be read back later. */
-export function projectJson(results, context = {}){
-  return JSON.stringify({
-    tool: 'Cell-Free Primer Designer',
-    version: VERSION,
-    created: context.date || new Date().toISOString(),
-    warning: "The common reverse primer and the short 3'-UTR have not yet been tested experimentally.",
-    conditions: context.conditions || '',
-    reference: context.reference || null,
-    targets: results.map(r => r.error ? {id: r.id, error: r.error} : {
-      id: r.id,
-      grade: r.grade,
-      region: {mode: r.region.mode, from: r.region.from, to: r.region.to, addedStart: r.region.addedStart},
-      protein: r.region.protein,
-      forward: r.forwardPrimer && {sequence: r.forwardPrimer.sequence, annealing: r.forwardPrimer.annealing,
-        tm: r.forwardPrimer.tm, gc: r.forwardPrimer.gc},
-      reverse: r.reversePrimer && {sequence: r.reversePrimer.sequence, annealing: r.reversePrimer.annealing,
-        tm: r.reversePrimer.tm, gc: r.reversePrimer.gc},
-      template: r.template && {condition: r.template.condition, length: r.template.length,
-        sequence: r.template.sequence, fivePrimeKnown: r.template.fivePrimeKnown},
-      specificity: r.specificity?.evaluated
-        ? {specific: r.specificity.specific, offTarget: r.specificity.offTarget.map(p => ({
-          id: p.id, size: p.size, mismatches: p.mismatches, endMismatches: p.endMismatches}))}
-        : 'not evaluated',
-      reasons: r.primers?.reasons || r.reasons || [],
-      advice: r.advice || null,
-    }),
-  }, null, 1);
-}
-
-export const primerFasta = results => toFasta(results.filter(r => r.forwardPrimer).flatMap(r => [
-  {name: `${r.id}_CFS_F`, sequence: r.forwardPrimer.sequence},
-  {name: `${r.id}_CFS_R`, sequence: r.reversePrimer.sequence},
-]));
-
-export const productFasta = results => toFasta(results.filter(r => r.template).map(r => ({
-  name: `${r.id}_condition_${r.template.condition}_${r.template.length}bp`,
-  sequence: r.template.sequence,
-})));
-
-export const proteinFasta = results => toFasta(results.filter(r => r.template?.check?.protein).map(r => ({
-  name: `${r.id}_${r.template.check.protein.length}aa`,
-  sequence: r.template.check.protein,
-})));
-
-export const specificityCsv = (results, separator = ',') => {
-  const rows = results.flatMap(r => r.rows || []);
-  const columns = [
-    {key: 'target', label: 'Target sequence ID'},
-    {key: 'reference', label: 'Reference sequence ID'},
-    {key: 'forwardPosition', label: 'Forward binding position'},
-    {key: 'reversePosition', label: 'Reverse binding position'},
-    {key: 'forwardMismatches', label: 'Forward mismatches'},
-    {key: 'reverseMismatches', label: 'Reverse mismatches'},
-    {key: 'endMismatches', label: "3'-terminal mismatches"},
-    {key: 'size', label: 'Predicted amplicon length'},
-    {key: 'kind', label: 'On-target / Off-target'},
-    {key: 'risk', label: 'Specificity risk'},
-  ];
-  return toCsv(rows, columns, separator);
-};

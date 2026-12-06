@@ -168,18 +168,10 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
      <button type="button" class="tool-button" id="cf-copy" disabled>{t('結果をコピー（Excelに貼れる形式）','Copy results (for Excel)')}</button>
      <button type="button" class="tool-button" id="cf-svg" disabled>{t('図を保存（SVG）','Save map (SVG)')}</button>
     </div>
-    <details class="tool-help" id="cf-export">
-     <summary>{t('そのほかの書き出し（CSV・FASTA・発注リスト）','Other files (CSV, FASTA, order list)')}</summary>
-     <div class="tool-buttons" id="cf-export-buttons"></div>
-     <fieldset class="tool-options">
-      <label><input type="checkbox" id="cf-have-common"/><span>{t('共通プライマーはすでに持っている（発注リストに入れない）','I already have the common primers (leave them out of the order list)')}</span></label>
-     </fieldset>
-     <p>{t('発注リストには、判定がFAILの配列は入りません。共通プライマーは1回だけ並びます。列の名前は発注先の注文票と照らし合わせてからお使いください。','The order list leaves out the sequences marked FAIL and lists the common primers once. Check the column names against your supplier’s order form before sending it.')}</p>
-    </details>
     <details class="tool-help">
      <summary>{t('結果の見かた','Reading the results')}</summary>
      <p>{t('表の行を選ぶと、その配列の発現鋳型が上の図に、プライマー・確認・特異性・鋳型の配列が下に表示されます。','Choose a row to show the map of its expression template above, and the primers, the checks, the specificity and the template sequence below.')}</p>
-     <p>{t('PASSは推奨条件に収まった組、WARNINGは拡張条件で見つかった組か、参照配列の中でほかの配列も増やす組です。FAILは条件に合う組がなかったもので、最良の候補と理由は表示しますが、発注リストには入れません。','PASS means the pair met the preferred conditions; WARNING means it was found only in the extended range, or it would amplify something else in the reference. FAIL means nothing met the conditions: the best candidate and the reasons are still shown, but it is left out of the order list.')}</p>
+     <p>{t('PASSは推奨条件に収まった組、WARNINGは拡張条件で見つかった組か、参照配列の中でほかの配列も増やす組です。FAILは条件に合う組がなかったもので、最良の候補と理由は表示します。','PASS means the pair met the preferred conditions; WARNING means it was found only in the extended range, or it would amplify something else in the reference. FAIL means nothing met the conditions: the best candidate and the reasons are still shown.')}</p>
      <p>{t('構造スコアは、自己相補性・3′末端の相補性・ヘアピンの順に、対になる塩基の数を数えた粗い指標です（自由エネルギーではありません）。','The structure score counts paired bases for self-complementarity, 3′ end complementarity and hairpin, in that order. It is a crude count, not a free energy.')}</p>
     </details>
    </div>
@@ -206,7 +198,7 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
   <p class="body-note">{t('この方法は、BLASTのように挿入や欠失を含む並び替えはしません。手がかりの区間が完全に一致する必要があるため、プライマーの中央にミスマッチが集まる場所は見落とすことがあります。結果は、与えた参照配列と設定した条件の範囲内のものです。','This method does not align through insertions or deletions as BLAST does. Because the starting stretch must match exactly, a place where several mismatches fall in the middle of a primer can be missed. Results hold only within the reference given and the conditions set.')}</p>
 
   <h3 class="pd-h3">{t('まだできないこと','What it does not do yet')}</h3>
-  <p class="tool-prose">{t('ゲノムのFASTAに対する探索（CDSまたは転写産物のFASTAのみ）、N末端His₆とタグなしの構成、熱力学に基づく二次構造の計算、発注先ごとの注文票の書式には対応していません。','Searching a genome FASTA (only CDS or transcript sets), N-terminal His₆ and untagged constructs, thermodynamic secondary structure, and supplier-specific order forms are not supported.')}</p>
+  <p class="tool-prose">{t('ゲノムのFASTAに対する探索（CDSまたは転写産物のFASTAのみ）、N末端His₆とタグなしの構成、熱力学に基づく二次構造の計算には対応していません。','Searching a genome FASTA (only CDS or transcript sets), N-terminal His₆ and untagged constructs and thermodynamic secondary structure are not supported.')}</p>
 
   <h3 class="pd-h3">{t('文献','References')}</h3>
   <ul class="tool-prose pd-refs">
@@ -228,7 +220,7 @@ const d=DEFAULTS, p=PREFERRED, x=EXTENDED, q=SEARCH_DEFAULTS, s=WHEAT_GERM_SPLIT
    <button type="button" class="tool-button" data-copy="cf-cite-en">{t('英語の引用文をコピー','Copy citation')}</button>
    {!en&&<button type="button" class="tool-button" data-copy="cf-cite-ja">日本語の引用文をコピー</button>}
   </div>
-  <p class="body-note">{t('書き出した「設計の記録（JSON）」にも、バージョンと設計に使った条件が残ります。','The exported project file (JSON) also records the version and the conditions used.')}</p>
+  <p class="body-note">{t('「結果をコピー」で写した文字列の末尾にも、バージョンと設計に使った条件が残ります。','The text that “Copy results” puts on the clipboard also records the version and the conditions used.')}</p>
  </details>
 
  <details class="section tool-section tool-fold" id="disclaimer">

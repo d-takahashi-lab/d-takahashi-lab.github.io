@@ -3,15 +3,12 @@
    design itself is in cellfree.js, the search in cellfree-reference.js / cellfree-specificity.js and
    the pictures and files in cellfree-output.js. The page language comes from <html lang>. */
 
-import {inspectCds, WHEAT_GERM_SPLIT_PCR, VERSION, PREFERRED, EXTENDED, DEFAULTS} from './cellfree.js';
+import {inspectCds, WHEAT_GERM_SPLIT_PCR, PREFERRED, EXTENDED, DEFAULTS} from './cellfree.js';
 import {parseFasta, fastaId} from './sequence.js';
 import {referenceBuilder, packReference, unpackReference, SEARCH_DEFAULTS} from './cellfree-reference.js';
 import {CDNA_FILES} from './ensembl.js';
 import {designTarget} from './cellfree-specificity.js';
-import {
-  templateMap, sequenceParts, toCsv, primerRows, PRIMER_COLUMNS, orderRows, ORDER_COLUMNS,
-  projectJson, primerFasta, productFasta, proteinFasta, specificityCsv,
-} from './cellfree-output.js';
+import {templateMap, sequenceParts, primerRows, PRIMER_COLUMNS} from './cellfree-output.js';
 import {tmConditions} from './tm.js';
 
 const root = document.getElementById('cellfree');
@@ -61,9 +58,6 @@ const TEXT = en ? {
   specHead: ['Reference', '', 'Forward', 'Reverse', 'Mismatches F/R', '3′ end', 'Product'],
   onTarget: 'on target', offTarget: 'off target',
   primerLabel: 'primer', referenceLabel: 'reference',
-  files: ['Primer table (CSV)', 'Specificity (CSV)', 'Primers (FASTA)', 'PCR products (FASTA)',
-    'Proteins (FASTA)', 'Order list (CSV)', 'Project (JSON)'],
-  copies: ['Copy the template', 'Copy both primers', 'Copy the protein'],
   copied: 'Copied',
   and: ', ',
   specTitle: id => `What the primers for ${id} would amplify`,
@@ -115,9 +109,6 @@ const TEXT = en ? {
   specHead: ['参照配列', '', 'フォワード', 'リバース', 'ミスマッチ F/R', '3′末端', '産物'],
   onTarget: '目的', offTarget: '目的外',
   primerLabel: 'プライマー', referenceLabel: '参照配列',
-  files: ['プライマーの表（CSV）', '特異性（CSV）', 'プライマー（FASTA）', 'PCR産物（FASTA）',
-    'タンパク質（FASTA）', '発注リスト（CSV）', '設計の記録（JSON）'],
-  copies: ['鋳型をコピー', 'プライマー2本をコピー', 'タンパク質をコピー'],
   copied: 'コピーしました',
   and: '、',
   specTitle: id => `${id}のプライマーが増やしうる配列`,
@@ -432,7 +423,6 @@ function render(){
     $('table').innerHTML = '';
     $('counts').textContent = '';
     $('detail').innerHTML = '';
-    exportButtons();
     return;
   }
   const counts = {PASS: 0, WARNING: 0, FAIL: 0};
@@ -461,7 +451,6 @@ function render(){
     + (reference ? `<span>${TEXT.checkedAgainst(escape(reference.name))}</span>` : '');
   map();
   detail();
-  exportButtons();
 }
 
 // The selected target, drawn as the other tools draw their map: at the top of the results.
@@ -599,42 +588,6 @@ const selectedMap = () => {
   return templateMap(r.template, {forward: r.forwardPrimer, reverse: r.reversePrimer});
 };
 
-function exportButtons(){
-  const context = () => ({
-    version: VERSION,
-    conditions: tmConditions(settings()),
-    reference: reference ? {name: reference.name, sequences: reference.entries.length} : null,
-  });
-  const order = () => orderRows(results, {system, condition: $('condition').value,
-    includeCommon: !$('have-common').checked});
-  const r = () => results[selected];
-  const files = [
-    () => ['primers.csv', toCsv(primerRows(results), PRIMER_COLUMNS)],
-    () => ['specificity.csv', specificityCsv(results)],
-    () => ['primers.fa', primerFasta(results)],
-    () => ['products.fa', productFasta(results)],
-    () => ['proteins.fa', proteinFasta(results)],
-    () => ['order.csv', toCsv(order(), ORDER_COLUMNS)],
-    () => ['project.json', projectJson(results, context())],
-  ];
-  const copies = [
-    () => r().template.sequence,
-    () => `${r().id}_CFS_F\t${r().forwardPrimer.sequence}\n${r().id}_CFS_R\t${r().reversePrimer.sequence}`,
-    () => r().template.check.protein,
-  ];
-  const off = results.length ? '' : ' disabled';
-  $('export-buttons').innerHTML = [
-    ...TEXT.files.map((name, i) => `<button type="button" class="tool-button" data-file="${i}"${off}>${name}</button>`),
-    ...TEXT.copies.map((name, i) => `<button type="button" class="tool-button" data-text="${i}"${off}>${name}</button>`),
-  ].join('');
-  for (const b of $('export-buttons').querySelectorAll('[data-file]')){
-    b.addEventListener('click', () => download(...files[Number(b.dataset.file)]()));
-  }
-  for (const b of $('export-buttons').querySelectorAll('[data-text]')){
-    b.addEventListener('click', () => copyText(copies[Number(b.dataset.text)](), b));
-  }
-}
-
 /* ---------- wiring ---------- */
 
 const EXAMPLE = '>AT3G04120.1 GAPC1 (cytosolic GAPDH)\n'
@@ -682,7 +635,6 @@ $('copy').addEventListener('click', () => copyText(resultsText(), $('copy')));
 $('svg').addEventListener('click', () => {
   download(`${results[selected].id}_template.svg`, selectedMap(), 'image/svg+xml');
 });
-$('have-common').addEventListener('change', exportButtons);
 $('mode').addEventListener('change', () => {
   const custom = $('mode').value !== 'full';
   $('from').disabled = !custom;
