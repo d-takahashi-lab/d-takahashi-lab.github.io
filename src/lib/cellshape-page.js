@@ -150,7 +150,9 @@ const S = {
 };
 let history = [];            // undo snapshots: {roi, labels, manual, next}
 
-try { const s = parseFloat(localStorage.getItem('cellshape-scale')); if (s > 0) { S.scale = s; $('scale').value = fmtSig(s); } } catch {}
+// the pixel size last set by the user in this browser (not the example's)
+function savedScale(){ try { const s = parseFloat(localStorage.getItem('cellshape-scale')); return s > 0 ? s : NaN; } catch { return NaN; } }
+{ const s = savedScale(); if (s > 0) { S.scale = s; $('scale').value = fmtSig(s); } }
 
 /* ---------- Canvas ---------- */
 const canvas = $('canvas'), ctx = canvas.getContext('2d'), viewer = $('viewer');
@@ -354,10 +356,21 @@ async function loadFile(file, example){
   if (example) {
     // settings of the example come from the button's data attributes; its scale is not remembered as
     // the user's own
+    S.fromExample = true;
     S.scale = example.barUm / example.barPx; $('scale').value = fmtSig(S.scale); $('bar').value = example.barUm;
     $('diameter').value = example.diameter; $('faces').checked = example.faces === 'true';
     message(TEXT.exampleLoaded(example));
-  } else message([im.note, S.scale > 0 ? TEXT.scaleSaved : ''].filter(Boolean).join('\n'));
+  } else {
+    // after the example, its scale and cell diameter must not carry over to the user's own image:
+    // go back to the user's own last scale (or none) and the default settings
+    if (S.fromExample) {
+      S.fromExample = false;
+      S.scale = savedScale(); $('scale').value = S.scale > 0 ? fmtSig(S.scale) : '';
+      for (const id of ['bar', 'diameter']) $(id).value = $(id).defaultValue;
+      $('faces').checked = $('faces').defaultChecked;
+    }
+    message([im.note, S.scale > 0 ? TEXT.scaleSaved : ''].filter(Boolean).join('\n'));
+  }
   fit(); refresh();
 }
 $('example').addEventListener('click', async e => {
