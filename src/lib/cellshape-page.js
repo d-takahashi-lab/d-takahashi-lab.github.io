@@ -2,7 +2,7 @@
 // and shows, saves and copies the results. All image analysis lives in cellshape.js.
 // The page language comes from <html lang>.
 import {decodeTiff, isTiff} from './tiff.js';
-import {VERSION, toGray, polygonMask, segment, measure, classify, summarise, splitCells, autoSplit, mergeCells, areAdjacent, drawCell} from './cellshape.js';
+import {VERSION, toGray, thinLines, polygonMask, segment, measure, classify, summarise, splitCells, autoSplit, mergeCells, areAdjacent, drawCell} from './cellshape.js';
 
 const root = document.getElementById('cs');
 const en = document.documentElement.lang === 'en';
@@ -468,9 +468,7 @@ function detect(roi){
   if (!(d >= 4)) return message(TEXT.tooSmallCell);
   message(''); hint(TEXT.detecting); viewer.classList.add('is-busy');
   setTimeout(() => {
-    const rgba = new Uint8ClampedArray(roi.w * roi.h * 4), W = S.img.w;
-    for (let y = 0; y < roi.h; y++) rgba.set(S.img.rgba.subarray(((y + roi.y0) * W + roi.x0) * 4, ((y + roi.y0) * W + roi.x0 + roi.w) * 4), y * roi.w * 4);
-    const gray = toGray(rgba, roi.w, roi.h, $('channel').value, $('invert').checked);
+    const gray = roiGray(roi);
     const {labels} = segment(gray, roi.mask, roi.w, roi.h, {diameter: d, split: roi.params.split, smooth: roi.params.smooth, faces: roi.params.faces});
     if (roi.labels) snapshot(roi);
     roi.labels = labels; roi.manual = {};
@@ -487,7 +485,9 @@ function detect(roi){
 function roiGray(roi){
   const rgba = new Uint8ClampedArray(roi.w * roi.h * 4), W = S.img.w;
   for (let y = 0; y < roi.h; y++) rgba.set(S.img.rgba.subarray(((y + roi.y0) * W + roi.x0) * 4, ((y + roi.y0) * W + roi.x0 + roi.w) * 4), y * roi.w * 4);
-  return toGray(rgba, roi.w, roi.h, $('channel').value, $('invert').checked);
+  const gray = toGray(rgba, roi.w, roi.h, $('channel').value, $('invert').checked);
+  // thin walls only: lines up to about an eighth of the cell diameter wide are kept
+  return $('thin').checked ? thinLines(gray, roi.w, roi.h, Math.max(2, Math.round(0.06 * roi.params.diameter / S.scale))) : gray;
 }
 const minPieceOf = roi => Math.max(20, (roi.params.diameter / S.scale * 0.2) ** 2);
 function limits(p){
@@ -505,7 +505,7 @@ $('detect').addEventListener('click', () => detect(S.rois[S.sel]));
 // The two sliders re-detect the selected region when released (detect keeps an undo snapshot).
 ['split', 'smooth'].forEach(id => $(id).addEventListener('change', () => { const r = S.rois[S.sel]; if (r?.labels) detect(r); }));
 // Re-detect the selected region when the image channel changes.
-['channel', 'invert'].forEach(id => $(id).addEventListener('change', () => { const r = S.rois[S.sel]; if (r?.labels) detect(r); }));
+['channel', 'invert', 'thin'].forEach(id => $(id).addEventListener('change', () => { const r = S.rois[S.sel]; if (r?.labels) detect(r); }));
 
 /* ---------- Scale ---------- */
 function setScale(s){

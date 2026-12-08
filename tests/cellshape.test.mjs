@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {measure, segment, polygonMask, polygonArea, splitCells, mergeCells, areAdjacent, classify, summarise, tracedPerimeter, absorbSlivers, drawCell, boxCountDimension, smoothOutlines, keepLargestPieces, autoSplit} from '../src/lib/cellshape.js';
+import {measure, segment, polygonMask, polygonArea, splitCells, mergeCells, areAdjacent, classify, summarise, tracedPerimeter, absorbSlivers, drawCell, boxCountDimension, smoothOutlines, keepLargestPieces, autoSplit, thinLines, rankFilter} from '../src/lib/cellshape.js';
 import {shapes, W, H} from './cellshape-shapes.mjs';
 
 const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
@@ -146,6 +146,16 @@ test('a line near a faint wall cuts along the wall, not along the line', () => {
   const created = splitCells(labels, w, h, 45, 0, 55, 50, 2, 100, 1, img, 8);
   assert.equal(created.length, 1);
   for (const y of [8, 25, 42]) { assert.notEqual(labels[y * w + 47], labels[y * w + 53], `row ${y}`); assert.equal(labels[y * w + 46], labels[y * w + 30]); assert.equal(labels[y * w + 54], labels[y * w + 70]); }
+});
+
+test('thin-line filter keeps cell walls and removes broad stained bands', () => {
+  const w = 160, h = 20, g = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[y * w + x] = x >= 49 && x <= 51 ? 1 : x >= 100 && x < 130 ? 0.6 : 0.1;
+  const r = rankFilter(g, w, h, 2, true);
+  assert.equal(r[10 * w + 47], 1); close(r[10 * w + 46], 0.1, 1e-6, 'outside the window');
+  const t = thinLines(g, w, h, 4);
+  close(t[10 * w + 50], 0.9, 1e-6, 'wall kept');
+  for (const x of [105, 115, 125, 20]) close(t[10 * w + x], 0, 1e-6, `band or background at x = ${x}`);
 });
 
 test('slivers join the neighbour they share the longest border with', () => {

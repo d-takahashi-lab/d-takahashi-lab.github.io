@@ -75,6 +75,38 @@ export function blur(src, w, h, sigma){
   return a;
 }
 // Blur that only averages pixels inside the mask, so the region's edge does not darken the result.
+// Running maximum (or minimum) over a (2r + 1)-pixel square, by two passes of a monotonic queue.
+export function rankFilter(src, w, h, r, max){
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  const pass = (n, count, get, set) => {
+    const q = new Int32Array(n), v = new Float32Array(n);
+    for (let line = 0; line < count; line++) {
+      for (let i = 0; i < n; i++) v[i] = get(line, i);
+      let head = 0, tail = 0;
+      for (let i = 0; i < n + r; i++) {
+        if (i < n) { while (tail > head && (max ? v[q[tail - 1]] <= v[i] : v[q[tail - 1]] >= v[i])) tail--; q[tail++] = i; }
+        const c = i - r;
+        if (c < 0) continue;
+        while (q[head] < c - r) head++;
+        set(line, c, v[q[head]]);
+      }
+    }
+  };
+  pass(w, h, (y, x) => src[y * w + x], (y, x, a) => { tmp[y * w + x] = a; });
+  pass(h, w, (x, y) => tmp[y * w + x], (x, y, a) => { out[y * w + x] = a; });
+  return out;
+}
+
+// Keeps only bright lines narrower than about 2r pixels (white top-hat: the image minus its opening).
+// Cell walls are thin, while chloroplasts and cytoplasm stained along them form broad bands, which
+// this removes, so the cells are separated along the walls themselves.
+export function thinLines(gray, w, h, r){
+  const open = rankFilter(rankFilter(gray, w, h, r, false), w, h, r, true);
+  const out = new Float32Array(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = gray[i] - open[i];
+  return out;
+}
+
 export function maskedBlur(img, mask, w, h, sigma){
   const n = w * h, fm = new Float32Array(n), m = new Float32Array(n);
   for (let i = 0; i < n; i++) if (mask[i]) { fm[i] = img[i]; m[i] = 1; }
