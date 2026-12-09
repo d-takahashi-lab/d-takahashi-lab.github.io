@@ -1,5 +1,69 @@
 [
   {
+    "id": "pub-2026-17",
+    "year": 2026,
+    "type": "article",
+    "title": "Overexpression of TRICHOMELESS1 alters the deposition of non-cellulosic polysaccharides and reduces cell wall recalcitrance in Populus tremula × Populus tremuloides",
+    "authors": "Takata N*, Petra B*, Lam LPY, Nagano S, Nishigaki N, Takahashi D, Gao Y, Mortimer JC, Tobimatsu Y, Hori C",
+    "authorList": [
+      {
+        "family": "Takata",
+        "given": "Naoki"
+      },
+      {
+        "family": "Petra",
+        "given": "Banko"
+      },
+      {
+        "family": "Lam",
+        "given": "Lydia Pui Ying"
+      },
+      {
+        "family": "Nagano",
+        "given": "Soichiro"
+      },
+      {
+        "family": "Nishigaki",
+        "given": "Naho"
+      },
+      {
+        "family": "Takahashi",
+        "given": "Daisuke"
+      },
+      {
+        "family": "Gao",
+        "given": "Yu"
+      },
+      {
+        "family": "Mortimer",
+        "given": "Jenny C"
+      },
+      {
+        "family": "Tobimatsu",
+        "given": "Yuki"
+      },
+      {
+        "family": "Hori",
+        "given": "Chiaki"
+      }
+    ],
+    "journal": "Plant and Cell Physiology",
+    "volume": "67",
+    "pages": "1913-1927",
+    "reference": "Plant and Cell Physiology 67: 1913–1927",
+    "doi": "10.1093/pcp/pcag123",
+    "url": "https://doi.org/10.1093/pcp/pcag123",
+    "note": "",
+    "roleNote": "*共同第一著者",
+    "related": [],
+    "citation": "Takata N, Petra B, Lam LPY, Nagano S, Nishigaki N, Takahashi D, Gao Y, Mortimer JC, Tobimatsu Y, Hori C (2026). Overexpression of TRICHOMELESS1 alters the deposition of non-cellulosic polysaccharides and reduces cell wall recalcitrance in Populus tremula × Populus tremuloides. Plant and Cell Physiology 67: 1913-1927. https://doi.org/10.1093/pcp/pcag123",
+    "titleItalics": [
+      "TRICHOMELESS1",
+      "Populus tremula",
+      "Populus tremuloides"
+    ]
+  },
+  {
     "id": "pub-2026-16",
     "year": 2026,
     "type": "article",
