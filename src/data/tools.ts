@@ -44,8 +44,8 @@ export const tools:Tool[] = [
  {
   slug:'cellshape', name:'Cell Shape Analyzer', version:CELLSHAPE_VERSION, updated:'2026-12-11',
   summary:{
-   ja:'葉・茎・根の切片などの顕微鏡画像で表皮・柵状組織・皮層などの領域を囲むと、その中の細胞を深層学習（Cellpose）で検出して色分けして数え、輪郭をトレースして面積・縦横比・円形度・充実度などを計算します。',
-   en:'Outline a region such as the epidermis, palisade mesophyll or cortex in a microscope image of a section of a leaf, stem or root: the cells inside are detected with deep learning (Cellpose), coloured, counted and traced, and their area, aspect ratio, circularity, solidity and other measures are calculated.',
+   ja:'葉・茎・根の切片などの顕微鏡画像から、細胞を深層学習（Cellpose）で検出して数え、表皮・柵状組織・皮層などの領域ごとに面積・縦横比・円形度・充実度などを計算します。',
+   en:'Detects and counts cells in microscope images of sections of leaves, stems and roots with deep learning (Cellpose), and calculates area, aspect ratio, circularity, solidity and other measures for each region, such as the epidermis, palisade mesophyll or cortex.',
   },
   history:[
    {version:'2.4',date:'2026-12-11',ja:'Cellpose の輪郭をさらになめらかにした（元の大きさに戻すとき、近くの4 × 4画素をガウス関数で重み付け）。残っていた階段状の段差がなくなり、Python 版 Cellpose を元の解像度で実行した結果との一致度も上がる',en:'Cellpose outlines are smoother still (scaling back weights the 4 × 4 nearest pixels with a Gaussian): the remaining steps are gone, and the results are closer to Python Cellpose run at full resolution'},
