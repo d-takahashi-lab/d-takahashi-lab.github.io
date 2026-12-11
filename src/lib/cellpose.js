@@ -232,31 +232,38 @@ export function resizeLabels(labels, w, h, W, H){
 }
 
 // Masks found at the network's size (W × H) scaled to the image's size (w × h) with smooth outlines,
-// instead of the blocky outlines of nearest-neighbour scaling. Each image pixel looks at the four
-// nearest network pixels with bilinear weights: the edge between a cell and the background follows
-// the bilinearly interpolated cell probability (above threshold = cell), and the edge between
-// neighbouring masks (or a discarded mask) follows the larger summed weight.
-export function smoothLabels(small, prob, W, H, w, h, threshold = 0){
-  const out = new Int32Array(w * h), sx = W / w, sy = H / h;
-  const lab = [0, 0, 0, 0], wt = [0, 0, 0, 0], idx = [0, 0, 0, 0];
+// instead of the blocky outlines of nearest-neighbour scaling. Each image pixel looks at the 4 × 4
+// nearest network pixels, weighted by a Gaussian of their distance (sigma in network pixels): the edge
+// between a cell and the background follows the weighted mean cell probability (above threshold =
+// cell), and the edge between neighbouring masks (or a discarded mask) follows the larger summed weight.
+export function smoothLabels(small, prob, W, H, w, h, threshold = 0, sigma = 0.85){
+  const out = new Int32Array(w * h), sx = W / w, sy = H / h, k2 = -1 / (2 * sigma * sigma);
+  const lab = new Int32Array(16), wt = new Float64Array(16), pr = new Float64Array(16);
   for (let y = 0; y < h; y++) {
-    let fy = (y + 0.5) * sy - 0.5; fy = Math.max(0, Math.min(H - 1, fy));
-    const y0 = Math.floor(fy), y1 = Math.min(H - 1, y0 + 1), ty = fy - y0;
+    const fy = Math.max(0, Math.min(H - 1, (y + 0.5) * sy - 0.5)), by = Math.floor(fy) - 1;
     for (let x = 0; x < w; x++) {
-      let fx = (x + 0.5) * sx - 0.5; fx = Math.max(0, Math.min(W - 1, fx));
-      const x0 = Math.floor(fx), x1 = Math.min(W - 1, x0 + 1), tx = fx - x0;
-      idx[0] = y0 * W + x0; idx[1] = y0 * W + x1; idx[2] = y1 * W + x0; idx[3] = y1 * W + x1;
-      wt[0] = (1 - ty) * (1 - tx); wt[1] = (1 - ty) * tx; wt[2] = ty * (1 - tx); wt[3] = ty * tx;
-      let p = 0;
-      for (let k = 0; k < 4; k++) { lab[k] = small[idx[k]]; p += prob[idx[k]] * wt[k]; }
-      if (p <= threshold) continue;
+      const fx = Math.max(0, Math.min(W - 1, (x + 0.5) * sx - 0.5)), bx = Math.floor(fx) - 1;
+      let n = 0, sum = 0, p = 0;
+      for (let j = 0; j < 4; j++) {
+        const yy = by + j;
+        if (yy < 0 || yy >= H) continue;
+        const dy2 = (yy - fy) ** 2;
+        for (let i = 0; i < 4; i++) {
+          const xx = bx + i;
+          if (xx < 0 || xx >= W) continue;
+          const g = Math.exp((dy2 + (xx - fx) ** 2) * k2), q = yy * W + xx;
+          lab[n] = small[q]; wt[n] = g; pr[n] = prob[q]; n++; sum += g; p += prob[q] * g;
+        }
+      }
+      if (p <= threshold * sum) continue;
       // summed weight of each mask, and of cell-like pixels without a mask (discarded masks)
       let best = 0, bestW = 0, none = 0;
-      for (let k = 0; k < 4; k++) {
-        if (!lab[k]) { if (prob[idx[k]] > threshold) none += wt[k]; continue; }
+      for (let a = 0; a < n; a++) {
+        if (!lab[a]) { if (pr[a] > threshold) none += wt[a]; continue; }
+        if (lab[a] === best) continue;
         let s = 0;
-        for (let j = 0; j < 4; j++) if (lab[j] === lab[k]) s += wt[j];
-        if (s > bestW) { bestW = s; best = lab[k]; }
+        for (let b = 0; b < n; b++) if (lab[b] === lab[a]) s += wt[b];
+        if (s > bestW) { bestW = s; best = lab[a]; }
       }
       if (best && bestW >= none) out[y * w + x] = best;
     }
@@ -265,7 +272,7 @@ export function smoothLabels(small, prob, W, H, w, h, threshold = 0){
 }
 
 // Whole pipeline: gray (w × h, any range), expected cell diameter in pixels.
-export async function cellpose(gray, w, h, diameter, run, {invert = false, cellprobThreshold = 0, flowThreshold = 0.4, smooth = true, onProgress} = {}){
+export async function cellpose(gray, w, h, diameter, run, {invert = false, cellprobThreshold = 0, flowThreshold = 0.4, smooth = true, sigma = 0.85, onProgress} = {}){
   const t0 = performance.now();
   const [W, H] = rescaledSize(w, h, diameter);
   if (W * H > MAX_PIXELS) throw new RangeError('too-large');
@@ -274,7 +281,7 @@ export async function cellpose(gray, w, h, diameter, run, {invert = false, cellp
   const net = await runTiled(x, W, H, run, 8, onProgress);
   const t2 = performance.now();
   const small = computeMasks(net.dy, net.dx, net.prob, W, H, {cellprobThreshold, flowThreshold});
-  const labels = fillAndClean(smooth ? smoothLabels(small, net.prob, W, H, w, h, cellprobThreshold) : resizeLabels(small, W, H, w, h), w, h, 15);
+  const labels = fillAndClean(smooth ? smoothLabels(small, net.prob, W, H, w, h, cellprobThreshold, sigma) : resizeLabels(small, W, H, w, h), w, h, 15);
   const t3 = performance.now();
   return {labels, n: labels.reduce((a, b) => Math.max(a, b), 0), size: [W, H], tiles: net.tiles, time: {prepare: t1 - t0, network: t2 - t1, masks: t3 - t2}};
 }
