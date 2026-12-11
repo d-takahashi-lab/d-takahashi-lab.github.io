@@ -16,24 +16,25 @@ const REGION_COLORS = ['#2B6684', '#5E8B2A', '#B07D12', '#9A4A8C', '#A2402F', '#
 const roiColor = r => { const names = [...new Set(S.rois.map(x => x.name.trim()))]; return REGION_COLORS[names.indexOf(r.name.trim()) % REGION_COLORS.length]; };
 const roiLabel = r => r.name.trim() ? `${r.id} ${r.name.trim()}` : String(r.id);
 const TEXT = en ? {
-  status: {ok: 'Measured', edge: 'Touches the region edge', small: 'Below the minimum area', large: 'Above the maximum area', excluded: 'Left out by hand', space: 'Intercellular space'},
+  status: {ok: 'Measured', edge: 'Touches the edge of the region or image', small: 'Below the minimum area', large: 'Above the maximum area', excluded: 'Left out by hand', space: 'Intercellular space'},
   imageInfo: (name, w, h) => `${name} — ${w} × ${h} px`,
   cannotRead: 'This image could not be read. Please use TIFF, PNG or JPEG.',
   loading: 'Loading the image…',
   scaledTiff: bits => `This is a ${bits}-bit image: brightness was scaled to 8 bits for display and analysis (0.05–99.95th percentile).`,
   tiffErrors: {bigtiff: 'BigTIFF files cannot be read. Save the image as an ordinary TIFF or PNG.', compression: 'This TIFF uses a compression that cannot be read here (e.g. JPEG). Save it uncompressed, with LZW, or as PNG.', bits: 'Only 8-, 16- and 32-bit TIFF images can be read.'},
-  exampleLoaded: e => `Example image loaded: a cross-section with a vascular bundle in the middle, fluorescence, 10× objective. The scale (${e.barUm} µm = ${e.barPx} px) and a cell diameter are already set. Name and outline a region (step 3).`,
+  exampleLoaded: e => `${e.kind === 'tbo' ? 'Example image loaded: a cross-section stained with toluidine blue, bright field, 20× objective (“Cell walls are dark” is ticked).' : 'Example image loaded: a cross-section with a vascular bundle in the middle, fluorescence, 10× objective.'} The scale (${e.barUm} µm = ${e.barPx} px) and a cell diameter are set. Once the cells are detected, name and outline a region (step 4).`,
   replace: 'Load a new image? The regions drawn on the current image will be discarded.',
   needImage: 'Choose an image first.',
   needScale: 'Set the scale first (step 2): trace the scale bar or type the pixel size.',
-  needRoi: 'Outline a region first (step 3).',
+  needRoi: 'Outline a region first (step 4).',
   tooSmallRoi: 'The region is too small.',
   tooSmallCell: 'The typical cell diameter is smaller than 4 pixels. Check the scale and the diameter.',
   detecting: 'Detecting cells…',
   loadingModel: 'Loading Cellpose (about 56 MB, first time only)…',
   cellposeTiles: (a, b) => `Detecting cells with Cellpose… ${a}/${b}`,
-  cellposeFailed: 'Cellpose could not run in this browser, so the classic method was used. Try a recent Chrome, Edge or Safari.',
-  tooLarge: 'This region is too large for Cellpose at this cell diameter, so the classic method was used. Draw smaller regions.',
+  cellposeFailed: 'Cellpose could not run in this browser. Try a recent Chrome, Edge or Safari, or switch to “Classic” and detect cells region by region.',
+  tooLarge: 'The cells are too small in pixels for Cellpose to process the whole image at once. Check the scale and the diameter, or switch to “Classic” and detect cells region by region.',
+  wholeImage: 'Outside the regions',
   methods: {cellpose: 'Cellpose', classic: 'Classic'},
   scaleSet: (px, um, s) => `Scale bar: ${px.toFixed(1)} px = ${um} µm → ${fmtSig(s)} µm per pixel`,
   scaleSaved: 'Using the pixel size from your last session in this browser. Check it matches this image.',
@@ -50,7 +51,7 @@ const TEXT = en ? {
   nameOf: n => `Name of region ${n}`,
   remove: 'Delete',
   wheel: key => `Hold ${key} and scroll to zoom`,
-  noDraw: 'The outline must lie inside a region. Outline a region first (step 3).',
+  noDraw: 'Detect cells first (step 3); with “Classic”, draw the outline inside a region.',
   hints: {
     none: '',
     scale: 'Click the two ends of the scale bar.',
@@ -65,7 +66,7 @@ const TEXT = en ? {
     draw: 'Click around the cell’s outline; click the first point, double-click or press Enter to finish. Esc cancels.',
   },
   legend: (name, lo, hi, unit) => `${name}: ${lo} – ${hi}${unit}`,
-  greyNote: 'Grey: detected but not measured (cut by the region edge, outside the area range, or left out by hand). Blue: intercellular space.',
+  greyNote: 'Grey: detected but not measured (cut by the edge of the region or image, outside the area range, or left out by hand). Blue: intercellular space. Faint: outside every region.',
   copied: 'Copied',
   cols: {image: 'Image', region: 'Region', name: 'Name', cell: 'Cell', status: 'Status', count: 'Cells', tissueArea: 'Tissue area (µm²)', frame: 'Region drawn around', method: 'Detection method', whole: 'Whole cells', cut: 'Cells cut by the edge', measured: 'Cells measured', density: 'Cell density (/mm²)', space: 'Intercellular space (%)', roiArea: 'Region area (µm²)', angle: 'Angle (°)', feretAngle: 'Feret angle (°)', x: 'Centroid x (µm)', y: 'Centroid y (µm)', pixel: 'Pixel size (µm)', diameter: 'Typical cell diameter (µm)', split: 'Splitting', smooth: 'Outline smoothing', faces: 'Wall-face cells searched', minArea: 'Minimum area (µm²)', maxArea: 'Maximum area (µm²)', edge: 'Edge cells excluded', version: 'Tool version', date: 'Date analysed'},
   stat: {mean: 'mean', sd: 'SD', median: 'median'},
@@ -73,24 +74,25 @@ const TEXT = en ? {
   frames: {tissue: 'whole tissue', part: 'part of a tissue'},
   footer: (v, url, date, image, scale) => `Analysed with Cell Shape Analyzer version ${v} (${url}) on ${date}. Image: ${image}; pixel size ${fmtSig(scale)} µm.`,
 } : {
-  status: {ok: '計測', edge: '領域の縁にかかる', small: '最小面積より小さい', large: '最大面積より大きい', excluded: '手で除外', space: '細胞間隙'},
+  status: {ok: '計測', edge: '領域か画像の縁にかかる', small: '最小面積より小さい', large: '最大面積より大きい', excluded: '手で除外', space: '細胞間隙'},
   imageInfo: (name, w, h) => `${name}（${w} × ${h} ピクセル）`,
   cannotRead: 'この画像は読み込めません。TIFF・PNG・JPEGのいずれかを使ってください。',
   loading: '画像を読み込んでいます…',
   scaledTiff: bits => `${bits}ビットの画像なので、明るさを8ビットに変換して表示・解析します（0.05〜99.95パーセンタイルの範囲）。`,
   tiffErrors: {bigtiff: 'BigTIFF形式は読み込めません。通常のTIFFかPNGで保存し直してください。', compression: 'このTIFFの圧縮形式（JPEG圧縮など）は読み込めません。無圧縮・LZW圧縮のTIFFかPNGで保存し直してください。', bits: '8・16・32ビットのTIFFだけが読み込めます。'},
-  exampleLoaded: e => `例の画像（中央に維管束がある横断切片の蛍光像、10倍対物レンズ）を読み込みました。スケール（${e.barUm} µm = ${e.barPx}ピクセル）と細胞の直径の目安は設定済みです。手順3で名前を付けて、領域を囲んでみてください。`,
+  exampleLoaded: e => `${e.kind === 'tbo' ? '例の画像（トルイジンブルーで染めた横断切片の明視野像、20倍対物レンズ。「細胞壁が暗く写っている」にチェック済み）' : '例の画像（中央に維管束がある横断切片の蛍光像、10倍対物レンズ）'}を読み込みました。スケール（${e.barUm} µm = ${e.barPx}ピクセル）と細胞の直径の目安は設定済みです。細胞を検出したら、手順4で名前を付けて領域を囲んでみてください。`,
   replace: '新しい画像を読み込みますか？ 今の画像に描いた領域は消えます。',
   needImage: '先に画像を選んでください。',
   needScale: '先にスケールを決めてください（手順2）。スケールバーをなぞるか、1ピクセルの長さを入力します。',
-  needRoi: '先に領域を囲んでください（手順3）。',
+  needRoi: '先に領域を囲んでください（手順4）。',
   tooSmallRoi: '領域が小さすぎます。',
   tooSmallCell: '細胞の直径の目安が4ピクセルより小さくなっています。スケールと直径を確かめてください。',
   detecting: '細胞を検出しています…',
   loadingModel: 'Cellpose を読み込んでいます（約56 MB、初回のみ）…',
   cellposeTiles: (a, b) => `Cellpose で細胞を検出しています… ${a}/${b}`,
-  cellposeFailed: 'このブラウザでは Cellpose を実行できなかったため、従来の方法で検出しました。新しい Chrome・Edge・Safari でお試しください。',
-  tooLarge: 'この細胞の直径では領域が大きすぎて Cellpose で処理できないため、従来の方法で検出しました。領域を小さく分けて囲んでください。',
+  cellposeFailed: 'このブラウザでは Cellpose を実行できませんでした。新しい Chrome・Edge・Safari でお試しいただくか、「従来の方法」に切り替えて領域ごとに検出してください。',
+  tooLarge: '細胞がピクセル数で見て小さすぎ、Cellpose で画像全体を一度に処理できません。スケールと直径を確かめるか、「従来の方法」に切り替えて領域ごとに検出してください。',
+  wholeImage: '領域の外',
   methods: {cellpose: 'Cellpose', classic: '従来の方法'},
   scaleSet: (px, um, s) => `スケールバー：${px.toFixed(1)}ピクセル = ${um} µm → 1ピクセル ${fmtSig(s)} µm`,
   scaleSaved: 'このブラウザで前回使った値を入れています。この画像に合っているか確かめてください。',
@@ -107,7 +109,7 @@ const TEXT = en ? {
   nameOf: n => `領域${n}の名前`,
   remove: '削除',
   wheel: key => `${key}キーを押しながらスクロールすると拡大・縮小します`,
-  noDraw: '輪郭は領域の中に描いてください。先に領域を囲みます（手順3）。',
+  noDraw: '先に細胞を検出してください（手順3）。「従来の方法」では、輪郭を領域の中に描きます。',
   hints: {
     none: '',
     scale: 'スケールバーの両端をクリックしてください。',
@@ -122,7 +124,7 @@ const TEXT = en ? {
     draw: '細胞の輪郭に沿ってクリックしていき、最初の点のクリック・ダブルクリック・Enterキーで閉じます。Escキーで取り消します。',
   },
   legend: (name, lo, hi, unit) => `${name}：${lo} – ${hi}${unit}`,
-  greyNote: '灰色：検出したが計測していない細胞（領域の縁にかかる・面積が範囲外・手で除外）。青：細胞間隙。',
+  greyNote: '灰色：検出したが計測していない細胞（領域か画像の縁にかかる・面積が範囲外・手で除外）。青：細胞間隙。薄い色：どの領域にも入っていない細胞。',
   copied: 'コピーしました',
   cols: {image: '画像', region: '領域', name: '名前', cell: '番号', status: '状態', count: '細胞数', tissueArea: '組織の面積 (µm²)', frame: '領域の描き方', method: '検出方法', whole: '縁にかからない細胞', cut: '縁にかかる細胞', measured: '計測数', density: '細胞密度 (/mm²)', space: '細胞間隙 (%)', roiArea: '領域の面積 (µm²)', angle: '角度 (°)', feretAngle: 'フェレ径の角度 (°)', x: '重心 x (µm)', y: '重心 y (µm)', pixel: '1ピクセルの長さ (µm)', diameter: '細胞の直径の目安 (µm)', split: '分け方', smooth: '輪郭のなめらかさ', faces: '面の細胞を探した', minArea: '最小面積 (µm²)', maxArea: '最大面積 (µm²)', edge: '縁の細胞を除外', version: 'ツールのバージョン', date: '解析日'},
   stat: {mean: '平均', sd: '標準偏差', median: '中央値'},
@@ -163,6 +165,7 @@ const S = {
   img: null,                 // {w, h, name, canvas, rgba}
   scale: NaN,                // µm per pixel
   rois: [], sel: -1, nextId: 1,
+  whole: null,               // with Cellpose: the cells of the whole image, shaped like a region (see newWhole)
   tool: null,                // 'scale' | 'roi' while drawing
   bar: null,                 // scale bar found or traced: {length, x0, x1, y0, y1} or {length, line}
   pts: [],                   // points of the line or polygon being drawn (image coordinates)
@@ -171,6 +174,32 @@ const S = {
   view: {k: 1, ox: 0, oy: 0, fit: 1},
 };
 let history = [];            // undo snapshots: {roi, labels, manual, next}
+// Cellpose detects the cells of the whole image once; each region then takes the cells whose centroid
+// lies inside it. The classic method detects the cells of each region separately.
+const method = () => document.querySelector('input[name=cs-method]:checked').value;
+const wholeMode = () => method() === 'cellpose';
+function newWhole(){
+  const {w, h} = S.img;
+  return {whole: true, id: 0, name: '', poly: [], x0: 0, y0: 0, w, h, mask: new Uint8Array(w * h).fill(1), area: w * h, labels: null, manual: {}, cells: [], byLabel: new Map(), next: 1, params: params()};
+}
+// Everything that holds detected cells: the whole image (Cellpose) and regions detected on their own.
+const holders = () => [...(S.whole?.labels ? [S.whole] : []), ...S.rois.filter(r => r.labels)];
+// A region has results when it has its own cells or takes them from the whole image.
+const hasResult = r => !!(r.labels || r.fromWhole);
+// Cells of the whole image whose centroid lies inside each region.
+function assignRegions(){
+  const W = S.whole, ok = wholeMode() && W?.labels;
+  for (const r of S.rois) {
+    if (r.labels) continue;
+    r.fromWhole = !!ok;
+    r.cells = ok ? W.cells.filter(c => {
+      const x = Math.floor(c.x / S.scale) - r.x0, y = Math.floor(c.y / S.scale) - r.y0;
+      return x >= 0 && y >= 0 && x < r.w && y < r.h && r.mask[y * r.w + x];
+    }) : [];
+    r.byLabel = new Map(r.cells.map(c => [c.label, c]));
+  }
+}
+const regionOf = c => S.rois.find(r => !r.labels && r.byLabel?.get(c.label) === c);
 
 // the pixel size last set by the user in this browser (not the example's)
 function savedScale(){ try { const s = parseFloat(localStorage.getItem('cellshape-scale')); return s > 0 ? s : NaN; } catch { return NaN; } }
@@ -224,7 +253,7 @@ function draw(){
   ctx.save(); ctx.translate(ox, oy); ctx.scale(k, k);
   ctx.imageSmoothingEnabled = k < 2;
   ctx.drawImage(S.img.canvas, 0, 0);
-  S.rois.forEach(r => { if (r.overlay) ctx.drawImage(r.overlay, r.x0, r.y0); });
+  holders().forEach(r => { if (r.overlay) ctx.drawImage(r.overlay, r.x0, r.y0); });
   ctx.restore();
   drawVectors(ctx, toScreen, 1, W, H);
   // the scale bar found or traced
@@ -262,7 +291,7 @@ function drawVectors(g, map, unit, W, H){
   });
   if ($('show-number').checked) {
     g.font = `${11 * unit}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    S.rois.forEach(r => r.cells.forEach(c => {
+    holders().forEach(r => r.cells.forEach(c => {
       const [x, y] = map(c.x / S.scale, c.y / S.scale);
       if (W && (x < 0 || y < 0 || x > W || y > H)) return;
       if (unit === 1 && Math.sqrt(c.px) * S.view.k < 18) return;
@@ -278,7 +307,7 @@ function drawVectors(g, map, unit, W, H){
     g.closePath(); g.lineWidth = 3; g.strokeStyle = '#ffd400'; g.stroke();
   }
 }
-const pickedCell = () => S.pick && S.rois.includes(S.pick.roi) ? S.pick.roi.byLabel?.get(S.pick.label) : null;
+const pickedCell = () => S.pick && holders().includes(S.pick.roi) ? S.pick.roi.byLabel?.get(S.pick.label) : null;
 
 /* ---------- Overlay colours ---------- */
 function hsl(h, s, l){
@@ -292,7 +321,9 @@ function ramp(t){
 }
 // Range of the colour scale: 5th to 95th percentile of measured cells in all regions.
 function colorRange(metric){
-  const v = S.rois.flatMap(r => r.cells.filter(c => c.status === 'ok').map(c => c[metric])).sort((a, b) => a - b);
+  // the cells of the regions; before any region is drawn, all cells of the whole image
+  const pool = S.rois.some(r => r.cells.length) ? S.rois : holders();
+  const v = pool.flatMap(r => r.cells.filter(c => c.status === 'ok').map(c => c[metric])).sort((a, b) => a - b);
   if (!v.length) return null;
   const q = p => v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))];
   let lo = q(0.05), hi = q(0.95);
@@ -301,10 +332,11 @@ function colorRange(metric){
 }
 function renderAll(){
   const metric = $('color').value, range = metric === 'cell' ? null : colorRange(metric);
+  if (S.whole) renderOverlay(S.whole, metric, range);
   S.rois.forEach(r => renderOverlay(r, metric, range));
   const legend = $('legend');
   // Cells that are not measured are drawn in grey, which is easy to mistake for missed cells.
-  const grey = S.rois.some(r => r.cells.some(c => c.status !== 'ok'));
+  const grey = holders().some(r => r.cells.some(c => c.status !== 'ok'));
   let html = '';
   if (range) {
     const m = BY_KEY[metric];
@@ -319,12 +351,15 @@ function renderOverlay(r, metric, range){
   if (!r.labels) { r.overlay = null; return; }
   const {w, h, labels} = r, fill = $('show-fill').checked, lines = $('show-line').checked;
   const colors = new Map();
+  // once regions are drawn, cells of the whole image outside every region are faint
+  const inRegion = r.whole && S.rois.length ? new Set(S.rois.flatMap(x => x.labels ? [] : x.cells.map(c => c.label))) : null;
   for (const c of r.cells) {
     let rgb, a = 95, line = [255, 255, 255, 235];
     if (c.status === 'space') { rgb = [70, 130, 230]; a = 120; line = [150, 190, 255, 220]; }
     else if (c.status !== 'ok') { rgb = [150, 150, 150]; a = 45; line = [190, 190, 190, 150]; }
     else if (range) { rgb = ramp((c[metric] - range.lo) / (range.hi - range.lo)); a = 150; }
     else rgb = hsl((c.label * 137.508) % 360, 0.75, 0.55);
+    if (inRegion && !inRegion.has(c.label)) { a = Math.round(a * 0.3); line = [line[0], line[1], line[2], 90]; }
     colors.set(c.label, {fill: [...rgb, fill ? a : 0], line});
   }
   const cv = r.overlay || document.createElement('canvas');
@@ -377,7 +412,7 @@ async function loadFile(file, example){
   let im;
   try { im = await readImage(file); } catch (e) { message(e.message); return; }
   S.img = {w: im.w, h: im.h, name: file.name, canvas: im.canvas, rgba: im.rgba};
-  S.rois = []; S.sel = -1; S.nextId = 1; S.tool = null; S.pts = []; S.pick = null; history = [];
+  S.rois = []; S.sel = -1; S.nextId = 1; S.tool = null; S.pts = []; S.pick = null; S.whole = null; history = [];
   $('drop').hidden = true;
   sizeViewer();
   $('image-info').textContent = TEXT.imageInfo(file.name, im.w, im.h);
@@ -390,6 +425,7 @@ async function loadFile(file, example){
     S.fromExample = true;
     S.scale = example.barUm / example.barPx; $('scale').value = fmtSig(S.scale); $('bar').value = example.barUm;
     $('diameter').value = example.diameter; $('faces').checked = example.faces === 'true';
+    $('invert').checked = example.invert === 'true'; $('thin').checked = example.thin === 'true';
     message(TEXT.exampleLoaded(example));
   } else {
     // after the example, its scale and cell diameter must not carry over to the user's own image:
@@ -398,7 +434,7 @@ async function loadFile(file, example){
       S.fromExample = false;
       S.scale = savedScale(); $('scale').value = S.scale > 0 ? fmtSig(S.scale) : '';
       for (const id of ['bar', 'diameter']) $(id).value = $(id).defaultValue;
-      $('faces').checked = $('faces').defaultChecked;
+      for (const id of ['faces', 'invert', 'thin']) $(id).checked = $(id).defaultChecked;
     }
     // a bar of the same length in pixels as the last one the user measured is taken to be the same
     // bar (same objective); otherwise its length in µm is asked for
@@ -416,19 +452,21 @@ async function loadFile(file, example){
     }
     message([im.note, note].filter(Boolean).join('\n'));
   }
+  S.whole = newWhole();
   fit(); refresh();
+  // with Cellpose, the whole image is detected as soon as the scale is known
+  if (wholeMode() && S.scale > 0) detect(S.whole, true);
 }
-$('example').addEventListener('click', async e => {
-  const button = e.currentTarget;
+document.querySelectorAll('.cs-example').forEach(button => button.addEventListener('click', async () => {
   button.disabled = true;
   try {
     const res = await fetch(button.dataset.src);
     if (!res.ok) throw new Error();
-    const {barUm, barPx, diameter, faces} = button.dataset;
-    await loadFile(new File([await res.blob()], 'example-section.webp', {type: 'image/webp'}), {barUm: +barUm, barPx: +barPx, diameter: +diameter, faces});
+    const {barUm, barPx, diameter, faces, invert, thin, kind} = button.dataset;
+    await loadFile(new File([await res.blob()], `example-${kind}.webp`, {type: 'image/webp'}), {barUm: +barUm, barPx: +barPx, diameter: +diameter, faces, invert, thin, kind});
   } catch { message(TEXT.cannotRead); }
   button.disabled = false;
-});
+}));
 $('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
 viewer.addEventListener('dragover', e => { e.preventDefault(); viewer.classList.add('is-drag'); });
 viewer.addEventListener('dragleave', () => viewer.classList.remove('is-drag'));
@@ -459,13 +497,16 @@ function addRoi(poly){
   if (area < 50) { message(TEXT.tooSmallRoi); return; }
   const roi = {id: S.nextId++, name: $('name').value.trim(), poly, x0, y0, w, h, mask, area, labels: null, manual: {}, cells: [], byLabel: new Map(), next: 1, params: params()};
   S.rois.push(roi); S.sel = S.rois.length - 1;
-  refresh();
-  detect(roi);
+  if (!wholeMode()) { refresh(); detect(roi); return; }
+  // Cellpose: the region takes its cells from the whole image (detected first if need be)
+  assignRegions(); refresh(); renderAll();
+  if (!S.whole.labels && !S.whole.running) detect(S.whole);
 }
 function select(i){
   S.sel = i;
   const r = S.rois[i];
-  if (r) setParams(r.params);
+  // with Cellpose the detection settings belong to the whole image; a region only has its frame
+  if (r) { if (wholeMode()) document.querySelector(`input[name=cs-frame][value=${r.params.frame || 'tissue'}]`).checked = true; else setParams(r.params); }
   refresh();
 }
 function removeRoi(i){
@@ -480,7 +521,7 @@ function removeRoi(i){
 function renderRoiList(){
   const ul = $('rois');
   ul.innerHTML = S.rois.map((r, i) => `<li class="${i === S.sel ? 'is-selected' : ''}">
-    <button type="button" class="cs-roi" data-i="${i}" aria-pressed="${i === S.sel}"><span class="cs-swatch" style="background:${roiColor(r)}"></span>${esc(TEXT.roiItem(r.id, r.labels ? Math.round(summarise(r.cells, r.area * S.scale * S.scale, r.params.frame).count * 10) / 10 : null))}</button>
+    <button type="button" class="cs-roi" data-i="${i}" aria-pressed="${i === S.sel}"><span class="cs-swatch" style="background:${roiColor(r)}"></span>${esc(TEXT.roiItem(r.id, hasResult(r) ? Math.round(summarise(r.cells, r.area * S.scale * S.scale, r.params.frame).count * 10) / 10 : null))}</button>
     <input type="text" class="cs-roi-name" data-name="${i}" list="cs-names" autocomplete="off" value="${esc(r.name)}" aria-label="${esc(TEXT.nameOf(r.id))}"/>
     <button type="button" class="cs-remove" data-remove="${i}">${TEXT.remove}</button></li>`).join('');
 }
@@ -508,29 +549,36 @@ document.querySelectorAll('input[name=cs-frame]').forEach(el => el.addEventListe
   const r = S.rois[S.sel];
   if (r) { r.params = params(); refresh(); }
 }));
-// Settings belong to the selected region; they take effect when cells are detected again,
-// except the area limits and the edge rule, which only change the classification.
+// Settings belong to the whole image (Cellpose) or the selected region (classic); they take effect when
+// cells are detected again, except the area limits and the edge rule, which only change the classification.
 ['diameter', 'split', 'smooth', 'faces', 'min', 'max', 'edge'].forEach(id => $(id).addEventListener('input', () => {
   $('split-out').value = $('split').value; $('smooth-out').value = $('smooth').value;
-  const r = S.rois[S.sel];
+  const r = wholeMode() ? S.whole : S.rois[S.sel];
   if (!r) return;
   r.params = params();
   if (['min', 'max', 'edge'].includes(id) && r.labels) remeasure(r);
 }));
+// With Cellpose, a new typical diameter re-detects the whole image.
+$('diameter').addEventListener('change', () => { if (wholeMode() && S.whole?.labels) detect(S.whole); });
 
 /* ---------- Detection and measurement ---------- */
 // The sliders and the wall-face option belong to the classic method only.
 function showMethod(){
   $('classic').hidden = document.querySelector('input[name=cs-method]:checked').value !== 'classic';
 }
+// The method applies to the whole image: switching it detects again (corrections are dropped).
 document.querySelectorAll('input[name=cs-method]').forEach(el => el.addEventListener('change', () => {
   showMethod();
-  const r = S.rois[S.sel];
-  if (!r) return;
-  r.params = params();
-  if (r.labels) detect(r);
+  const m = method();
+  history = []; S.pick = null;
+  S.rois.forEach(r => { r.params.method = m; r.labels = null; r.overlay = null; r.cells = []; r.byLabel = new Map(); r.fromWhole = false; r.manual = {}; });
+  if (S.whole) { S.whole.labels = null; S.whole.overlay = null; S.whole.cells = []; S.whole.byLabel = new Map(); S.whole.manual = {}; }
+  refresh(); renderAll();
+  if (!S.img || !(S.scale > 0)) return;
+  if (m === 'cellpose') detect(S.whole); else S.rois.forEach(detect);
 }));
-function detect(roi){
+// Detects the cells of the whole image (Cellpose) or of one region (classic).
+function detect(roi, keepMessage = false){
   if (!S.img) return message(TEXT.needImage);
   if (!roi) return message(TEXT.needRoi);
   if (!(S.scale > 0)) return message(TEXT.needScale);
@@ -539,12 +587,14 @@ function detect(roi){
   if (!(d >= 4)) return message(TEXT.tooSmallCell);
   // a newer detection of the same region replaces one still running
   const token = roi.token = (roi.token || 0) + 1;
-  message(''); viewer.classList.add('is-busy');
-  hint(roi.params.method === 'cellpose' && !cellposeLoaded() ? TEXT.loadingModel : TEXT.detecting);
+  roi.running = true;
+  if (!keepMessage) message('');
+  viewer.classList.add('is-busy');
+  hint(roi.whole && !cellposeLoaded() ? TEXT.loadingModel : TEXT.detecting);
   setTimeout(async () => {
     const gray = roiGray(roi);
     let labels = null, note = '';
-    if (roi.params.method === 'cellpose') {
+    if (roi.whole) {
       const [W, H] = rescaledSize(roi.w, roi.h, d);
       if (W * H > MAX_PIXELS) note = TEXT.tooLarge;
       else {
@@ -554,20 +604,20 @@ function detect(roi){
           labels = clipToRegion(r.labels, roi.mask, roi.w, roi.h, Math.max(15, minPieceOf(roi))).labels;
         } catch (e) { console.error(e); note = TEXT.cellposeFailed; }
       }
-      if (!labels) { roi.params.method = 'classic'; if (S.rois[S.sel] === roi) setParams(roi.params); }
-    }
+    } else labels = segment(gray, roi.mask, roi.w, roi.h, {diameter: d, split: roi.params.split, smooth: roi.params.smooth, faces: roi.params.faces}).labels;
     if (roi.token !== token) return;
-    if (!S.rois.includes(roi)) { viewer.classList.remove('is-busy'); hint(); return; }
-    if (!labels) labels = segment(gray, roi.mask, roi.w, roi.h, {diameter: d, split: roi.params.split, smooth: roi.params.smooth, faces: roi.params.faces}).labels;
+    roi.running = false;
+    viewer.classList.remove('is-busy');
+    // the image was replaced, the region deleted or the method switched in the meantime
+    if (roi.whole ? S.whole !== roi || !wholeMode() : !S.rois.includes(roi) || wholeMode()) { hint(); return; }
+    if (!labels) { hint(); message(note); return; }
     if (roi.labels) snapshot(roi);
     roi.labels = labels; roi.manual = {};
     let max = 0; for (const v of labels) if (v > max) max = v;
     roi.next = max + 1;
     if (S.pick?.roi === roi) S.pick = null;
-    viewer.classList.remove('is-busy');
     remeasure(roi);
     hint();
-    if (note) message(note);
   }, 30);
 }
 // The analysed brightness (channel and inversion as chosen) of a region, for the corrections that
@@ -589,20 +639,26 @@ function remeasure(roi, render = true){
   roi.cells = measure(roi.labels, roi.mask, roi.w, roi.h, {scale: S.scale, x0: roi.x0, y0: roi.y0});
   classify(roi.cells, limits(roi.params), roi.manual);
   roi.byLabel = new Map(roi.cells.map(c => [c.label, c]));
+  if (roi.whole) assignRegions();
   if (render) { refresh(); renderAll(); }
 }
-$('detect').addEventListener('click', () => detect(S.rois[S.sel]));
+$('detect').addEventListener('click', () => detect(wholeMode() ? S.whole : S.rois[S.sel]));
 // The two sliders re-detect the selected region when released (detect keeps an undo snapshot).
 ['split', 'smooth'].forEach(id => $(id).addEventListener('change', () => { const r = S.rois[S.sel]; if (r?.labels) detect(r); }));
-// Re-detect the selected region when the image channel changes.
-['channel', 'invert', 'thin'].forEach(id => $(id).addEventListener('change', () => { const r = S.rois[S.sel]; if (r?.labels) detect(r); }));
+// Re-detect when the image channel changes.
+['channel', 'invert', 'thin'].forEach(id => $(id).addEventListener('change', () => {
+  const r = wholeMode() ? S.whole : S.rois[S.sel];
+  if (r?.labels) detect(r);
+}));
 
 /* ---------- Scale ---------- */
 function setScale(s){
   S.scale = s;
   try { localStorage.setItem('cellshape-scale', String(s)); } catch {}
-  S.rois.forEach(r => remeasure(r, false));
+  holders().forEach(r => remeasure(r, false));
   refresh(); renderAll();
+  // the cell diameter in pixels has changed, so Cellpose looks at the image again
+  if (wholeMode() && S.whole) detect(S.whole, true);
 }
 $('scale').addEventListener('change', () => { const s = num('scale'); if (s > 0) { setScale(s); message(''); } });
 // The pixel size from the bar found or traced and its length in µm.
@@ -646,7 +702,7 @@ function closePolygon(){
 // The drawn outline becomes a new cell in the region that contains its first point.
 function drawOutline(pts){
   const [px, py] = pts[0];
-  const roi = S.rois.find(r => { const x = Math.floor(px - r.x0), y = Math.floor(py - r.y0); return x >= 0 && y >= 0 && x < r.w && y < r.h && r.mask[y * r.w + x]; });
+  const roi = wholeMode() ? (S.whole?.labels ? S.whole : null) : S.rois.find(r => { const x = Math.floor(px - r.x0), y = Math.floor(py - r.y0); return x >= 0 && y >= 0 && x < r.w && y < r.h && r.mask[y * r.w + x]; });
   if (!roi) return message(TEXT.noDraw);
   const inside = polygonMask(pts, roi.x0, roi.y0, roi.w, roi.h);
   if (!inside.some((v, i) => v && roi.mask[i])) return message(TEXT.noDraw);
@@ -692,6 +748,13 @@ function cancelAction(){
 
 
 function cellAt(ix, iy){
+  if (wholeMode()) {
+    const r = S.whole;
+    if (!r?.labels) return null;
+    const x = Math.floor(ix), y = Math.floor(iy);
+    const L = x >= 0 && y >= 0 && x < r.w && y < r.h ? r.labels[y * r.w + x] : 0;
+    return L ? {i: S.rois.indexOf(regionOf(r.byLabel.get(L))), roi: r, label: L} : null;
+  }
   const order = [S.sel, ...S.rois.map((_, i) => i).reverse().filter(i => i !== S.sel)];
   for (const i of order) {
     const r = S.rois[i];
@@ -729,7 +792,7 @@ function click(ix, iy, sx, sy){
   }
   const hit = cellAt(ix, iy);
   if (!hit) { S.pick = null; showInfo(); return redraw(); }
-  if (hit.i !== S.sel) select(hit.i);
+  if (hit.i >= 0 && hit.i !== S.sel) select(hit.i);
   const {roi, label: L} = hit, cell = roi.byLabel.get(L);
   if (m === 'info') { S.pick = {roi, label: L}; showInfo(roi, cell); return redraw(); }
   if (m === 'exclude' || m === 'space') {
@@ -847,13 +910,14 @@ function showInfo(roi, c){
   const box = $('info');
   if (!c) { box.hidden = true; return; }
   const items = [[TEXT.cols.cell, c.label], [TEXT.cols.status, TEXT.status[c.status]], ...MEASURES.map(m => [mLabel(m), fmt(c[m.key], m.d)]), [TEXT.cols.angle, fmt(c.angle, 1)]];
-  box.innerHTML = `<p class="cs-info-head">${esc(roiLabel(roi))}</p><dl>` +
+  const region = roi.whole ? regionOf(c) : roi;
+  box.innerHTML = `<p class="cs-info-head">${esc(region ? roiLabel(region) : TEXT.wholeImage)}</p><dl>` +
     items.map(([name, v]) => `<div><dt>${esc(name)}</dt><dd>${esc(v)}</dd></div>`).join('') + '</dl>';
   box.hidden = false;
 }
 const meanSd = (s, d) => Number.isFinite(s.mean) ? `${s.mean.toFixed(d)} ± ${Number.isFinite(s.sd) ? s.sd.toFixed(d) : '—'}` : '—';
 const EMPTY_TABLE = $('table').innerHTML;
-const summaries = () => S.rois.filter(r => r.labels).map(r => ({r, s: summarise(r.cells, r.area * S.scale * S.scale, r.params.frame)}));
+const summaries = () => S.rois.filter(hasResult).map(r => ({r, s: summarise(r.cells, r.area * S.scale * S.scale, r.params.frame)}));
 // The first columns of the region results; the measures follow (mean ± SD on screen; mean, SD and
 // median in the CSV file and the copied table).
 const regionBasics = ({r, s}) => [
@@ -901,9 +965,11 @@ const csvNum = (v, d) => Number.isFinite(v) ? Number(v.toFixed(d)) : '';
 // The settings a region was detected with, so that copied results and saved files record how they were made.
 const settingsHead = () => [TEXT.cols.frame, TEXT.cols.pixel, TEXT.cols.method, TEXT.cols.diameter, TEXT.cols.split, TEXT.cols.smooth, TEXT.cols.faces, TEXT.cols.minArea, TEXT.cols.maxArea, TEXT.cols.edge, TEXT.cols.version, TEXT.cols.date];
 function settingsCols(r){
-  const lim = limits(r.params), yn = v => v ? TEXT.yes : TEXT.no;
-  const classic = r.params.method === 'classic';
-  return [TEXT.frames[r.params.frame || 'tissue'], fmtSig(S.scale), TEXT.methods[r.params.method || 'cellpose'], r.params.diameter, classic ? r.params.split : '', classic ? r.params.smooth : '', classic ? yn(r.params.faces) : '', csvNum(lim.minArea, 1), csvNum(lim.maxArea, 1), yn(lim.excludeEdge), VERSION, today()];
+  // regions taking their cells from the whole image were detected with its settings
+  const p = r.fromWhole ? {...S.whole.params, frame: r.params.frame} : r.params;
+  const lim = limits(p), yn = v => v ? TEXT.yes : TEXT.no;
+  const classic = p.method === 'classic';
+  return [TEXT.frames[p.frame || 'tissue'], fmtSig(S.scale), TEXT.methods[p.method || 'cellpose'], p.diameter, classic ? p.split : '', classic ? p.smooth : '', classic ? yn(p.faces) : '', csvNum(lim.minArea, 1), csvNum(lim.maxArea, 1), yn(lim.excludeEdge), VERSION, today()];
 }
 // Region results as rows of cells for the copied table (same columns as the table on screen, with each
 // measure split into mean, SD and median, followed by the settings used).
@@ -937,7 +1003,7 @@ $('png').addEventListener('click', () => {
   c.width = S.img.w; c.height = S.img.h;
   const g = c.getContext('2d');
   g.drawImage(S.img.canvas, 0, 0);
-  S.rois.forEach(r => { if (r.overlay) g.drawImage(r.overlay, r.x0, r.y0); });
+  holders().forEach(r => { if (r.overlay) g.drawImage(r.overlay, r.x0, r.y0); });
   drawVectors(g, (x, y) => [x, y], Math.max(1, S.img.w / 1200));
   c.toBlob(b => download(b, `${baseName()}_cells.png`), 'image/png');
 });
