@@ -42,12 +42,13 @@ export const tools:Tool[] = [
   ],
  },
  {
-  slug:'cellshape', name:'Cell Shape Analyzer', version:CELLSHAPE_VERSION, updated:'2026-11-21',
+  slug:'cellshape', name:'Cell Shape Analyzer', version:CELLSHAPE_VERSION, updated:'2026-12-11',
   summary:{
-   ja:'葉・茎・根の切片などの顕微鏡画像で表皮・柵状組織・皮層などの領域を囲むと、その中の細胞を色分けして数え、輪郭をトレースして面積・縦横比・円形度・充実度などを計算します。',
-   en:'Outline a region such as the epidermis, palisade mesophyll or cortex in a microscope image of a section of a leaf, stem or root: the cells inside are coloured, counted and traced, and their area, aspect ratio, circularity, solidity and other measures are calculated.',
+   ja:'葉・茎・根の切片などの顕微鏡画像で表皮・柵状組織・皮層などの領域を囲むと、その中の細胞を深層学習（Cellpose）で検出して色分けして数え、輪郭をトレースして面積・縦横比・円形度・充実度などを計算します。',
+   en:'Outline a region such as the epidermis, palisade mesophyll or cortex in a microscope image of a section of a leaf, stem or root: the cells inside are detected with deep learning (Cellpose), coloured, counted and traced, and their area, aspect ratio, circularity, solidity and other measures are calculated.',
   },
   history:[
+   {version:'2.0',date:'2026-12-11',ja:'細胞の検出の初期設定を、深層学習の Cellpose（cyto3 モデル、ブラウザ上で実行）に変更。これまでの方法も「従来の方法」として選べる（結果は1.1と同じ）。保存する設定に検出方法を追加。明視野で細胞壁に沿って染まった葉緑体や細胞質を無視する「細い線だけを細胞壁として使う」を追加',en:'Cells are now detected by default with the deep-learning method Cellpose (cyto3 model, run in the browser). The previous method remains available as “Classic” (same results as 1.1). The detection method is recorded with the settings. Added “Use only thin lines as cell walls” to ignore chloroplasts and cytoplasm stained along the walls in bright-field images'},
    {version:'1.1',date:'2026-11-21',ja:'「領域ごとの値を保存（CSV）」をなくし（中身は「結果をコピー」と同じ）、「細胞ごとの値」のCSVの各行に検出の設定を付けた。領域を続けて囲めるようにした。計算方法は変更なし',en:'Removed “Save values per region (CSV)” (the same as “Copy results”); each row of the per-cell CSV now records the detection settings. Regions can be outlined one after another. Calculations unchanged'},
    {version:'1.0',date:'2026-11-20',ja:'公開',en:'First release'},
   ],

@@ -2,6 +2,8 @@
 // and shows, saves and copies the results. All image analysis lives in cellshape.js.
 // The page language comes from <html lang>.
 import {decodeTiff, isTiff} from './tiff.js';
+import {clipToRegion, rescaledSize, MAX_PIXELS} from './cellpose.js';
+import {runCellpose, cellposeLoaded} from './cellpose-browser.js';
 import {VERSION, toGray, thinLines, polygonMask, segment, measure, classify, summarise, splitCells, autoSplit, mergeCells, areAdjacent, drawCell} from './cellshape.js';
 
 const root = document.getElementById('cs');
@@ -27,6 +29,11 @@ const TEXT = en ? {
   tooSmallRoi: 'The region is too small.',
   tooSmallCell: 'The typical cell diameter is smaller than 4 pixels. Check the scale and the diameter.',
   detecting: 'Detecting cells…',
+  loadingModel: 'Loading Cellpose (about 56 MB, first time only)…',
+  cellposeTiles: (a, b) => `Detecting cells with Cellpose… ${a}/${b}`,
+  cellposeFailed: 'Cellpose could not run in this browser, so the classic method was used. Try a recent Chrome, Edge or Safari.',
+  tooLarge: 'This region is too large for Cellpose at this cell diameter, so the classic method was used. Draw smaller regions.',
+  methods: {cellpose: 'Cellpose', classic: 'Classic'},
   scaleSet: (px, um, s) => `Scale bar: ${px.toFixed(1)} px = ${um} µm → ${fmtSig(s)} µm per pixel`,
   scaleSaved: 'Using the pixel size from your last session in this browser. Check it matches this image.',
   notAdjacent: 'These two cells do not touch. Choose neighbouring cells.',
@@ -55,7 +62,7 @@ const TEXT = en ? {
   legend: (name, lo, hi, unit) => `${name}: ${lo} – ${hi}${unit}`,
   greyNote: 'Grey: detected but not measured (cut by the region edge, outside the area range, or left out by hand). Blue: intercellular space.',
   copied: 'Copied',
-  cols: {image: 'Image', region: 'Region', name: 'Name', cell: 'Cell', status: 'Status', count: 'Cells', tissueArea: 'Tissue area (µm²)', frame: 'Region drawn around', whole: 'Whole cells', cut: 'Cells cut by the edge', measured: 'Cells measured', density: 'Cell density (/mm²)', space: 'Intercellular space (%)', roiArea: 'Region area (µm²)', angle: 'Angle (°)', feretAngle: 'Feret angle (°)', x: 'Centroid x (µm)', y: 'Centroid y (µm)', pixel: 'Pixel size (µm)', diameter: 'Typical cell diameter (µm)', split: 'Splitting', smooth: 'Outline smoothing', faces: 'Wall-face cells searched', minArea: 'Minimum area (µm²)', maxArea: 'Maximum area (µm²)', edge: 'Edge cells excluded', version: 'Tool version', date: 'Date analysed'},
+  cols: {image: 'Image', region: 'Region', name: 'Name', cell: 'Cell', status: 'Status', count: 'Cells', tissueArea: 'Tissue area (µm²)', frame: 'Region drawn around', method: 'Detection method', whole: 'Whole cells', cut: 'Cells cut by the edge', measured: 'Cells measured', density: 'Cell density (/mm²)', space: 'Intercellular space (%)', roiArea: 'Region area (µm²)', angle: 'Angle (°)', feretAngle: 'Feret angle (°)', x: 'Centroid x (µm)', y: 'Centroid y (µm)', pixel: 'Pixel size (µm)', diameter: 'Typical cell diameter (µm)', split: 'Splitting', smooth: 'Outline smoothing', faces: 'Wall-face cells searched', minArea: 'Minimum area (µm²)', maxArea: 'Maximum area (µm²)', edge: 'Edge cells excluded', version: 'Tool version', date: 'Date analysed'},
   stat: {mean: 'mean', sd: 'SD', median: 'median'},
   yes: 'yes', no: 'no',
   frames: {tissue: 'whole tissue', part: 'part of a tissue'},
@@ -75,6 +82,11 @@ const TEXT = en ? {
   tooSmallRoi: '領域が小さすぎます。',
   tooSmallCell: '細胞の直径の目安が4ピクセルより小さくなっています。スケールと直径を確かめてください。',
   detecting: '細胞を検出しています…',
+  loadingModel: 'Cellpose を読み込んでいます（約56 MB、初回のみ）…',
+  cellposeTiles: (a, b) => `Cellpose で細胞を検出しています… ${a}/${b}`,
+  cellposeFailed: 'このブラウザでは Cellpose を実行できなかったため、従来の方法で検出しました。新しい Chrome・Edge・Safari でお試しください。',
+  tooLarge: 'この細胞の直径では領域が大きすぎて Cellpose で処理できないため、従来の方法で検出しました。領域を小さく分けて囲んでください。',
+  methods: {cellpose: 'Cellpose', classic: '従来の方法'},
   scaleSet: (px, um, s) => `スケールバー：${px.toFixed(1)}ピクセル = ${um} µm → 1ピクセル ${fmtSig(s)} µm`,
   scaleSaved: 'このブラウザで前回使った値を入れています。この画像に合っているか確かめてください。',
   notAdjacent: 'この2つの細胞は接していません。隣り合う細胞を選んでください。',
@@ -103,7 +115,7 @@ const TEXT = en ? {
   legend: (name, lo, hi, unit) => `${name}：${lo} – ${hi}${unit}`,
   greyNote: '灰色：検出したが計測していない細胞（領域の縁にかかる・面積が範囲外・手で除外）。青：細胞間隙。',
   copied: 'コピーしました',
-  cols: {image: '画像', region: '領域', name: '名前', cell: '番号', status: '状態', count: '細胞数', tissueArea: '組織の面積 (µm²)', frame: '領域の描き方', whole: '縁にかからない細胞', cut: '縁にかかる細胞', measured: '計測数', density: '細胞密度 (/mm²)', space: '細胞間隙 (%)', roiArea: '領域の面積 (µm²)', angle: '角度 (°)', feretAngle: 'フェレ径の角度 (°)', x: '重心 x (µm)', y: '重心 y (µm)', pixel: '1ピクセルの長さ (µm)', diameter: '細胞の直径の目安 (µm)', split: '分け方', smooth: '輪郭のなめらかさ', faces: '面の細胞を探した', minArea: '最小面積 (µm²)', maxArea: '最大面積 (µm²)', edge: '縁の細胞を除外', version: 'ツールのバージョン', date: '解析日'},
+  cols: {image: '画像', region: '領域', name: '名前', cell: '番号', status: '状態', count: '細胞数', tissueArea: '組織の面積 (µm²)', frame: '領域の描き方', method: '検出方法', whole: '縁にかからない細胞', cut: '縁にかかる細胞', measured: '計測数', density: '細胞密度 (/mm²)', space: '細胞間隙 (%)', roiArea: '領域の面積 (µm²)', angle: '角度 (°)', feretAngle: 'フェレ径の角度 (°)', x: '重心 x (µm)', y: '重心 y (µm)', pixel: '1ピクセルの長さ (µm)', diameter: '細胞の直径の目安 (µm)', split: '分け方', smooth: '輪郭のなめらかさ', faces: '面の細胞を探した', minArea: '最小面積 (µm²)', maxArea: '最大面積 (µm²)', edge: '縁の細胞を除外', version: 'ツールのバージョン', date: '解析日'},
   stat: {mean: '平均', sd: '標準偏差', median: '中央値'},
   yes: 'はい', no: 'いいえ',
   frames: {tissue: '組織全体', part: '組織の一部'},
@@ -391,12 +403,14 @@ viewer.addEventListener('drop', e => { e.preventDefault(); viewer.classList.remo
 
 /* ---------- Regions ---------- */
 function params(){
-  return {frame: document.querySelector('input[name=cs-frame]:checked').value, diameter: num('diameter'), split: +$('split').value, smooth: +$('smooth').value, faces: $('faces').checked, minArea: num('min'), maxArea: num('max'), excludeEdge: $('edge').checked};
+  return {frame: document.querySelector('input[name=cs-frame]:checked').value, method: document.querySelector('input[name=cs-method]:checked').value, diameter: num('diameter'), split: +$('split').value, smooth: +$('smooth').value, faces: $('faces').checked, minArea: num('min'), maxArea: num('max'), excludeEdge: $('edge').checked};
 }
 function setParams(p){
   $('diameter').value = p.diameter; $('split').value = p.split; $('split-out').value = p.split;
   $('smooth').value = p.smooth; $('smooth-out').value = p.smooth;
   document.querySelector(`input[name=cs-frame][value=${p.frame || 'tissue'}]`).checked = true;
+  document.querySelector(`input[name=cs-method][value=${p.method || 'cellpose'}]`).checked = true;
+  showMethod();
   $('min').value = Number.isFinite(p.minArea) ? p.minArea : ''; $('max').value = Number.isFinite(p.maxArea) ? p.maxArea : '';
   $('edge').checked = p.excludeEdge; $('faces').checked = !!p.faces;
 }
@@ -472,6 +486,17 @@ document.querySelectorAll('input[name=cs-frame]').forEach(el => el.addEventListe
 }));
 
 /* ---------- Detection and measurement ---------- */
+// The sliders and the wall-face option belong to the classic method only.
+function showMethod(){
+  $('classic').hidden = document.querySelector('input[name=cs-method]:checked').value !== 'classic';
+}
+document.querySelectorAll('input[name=cs-method]').forEach(el => el.addEventListener('change', () => {
+  showMethod();
+  const r = S.rois[S.sel];
+  if (!r) return;
+  r.params = params();
+  if (r.labels) detect(r);
+}));
 function detect(roi){
   if (!S.img) return message(TEXT.needImage);
   if (!roi) return message(TEXT.needRoi);
@@ -479,10 +504,28 @@ function detect(roi){
   roi.params = params();
   const d = roi.params.diameter / S.scale;
   if (!(d >= 4)) return message(TEXT.tooSmallCell);
-  message(''); hint(TEXT.detecting); viewer.classList.add('is-busy');
-  setTimeout(() => {
+  // a newer detection of the same region replaces one still running
+  const token = roi.token = (roi.token || 0) + 1;
+  message(''); viewer.classList.add('is-busy');
+  hint(roi.params.method === 'cellpose' && !cellposeLoaded() ? TEXT.loadingModel : TEXT.detecting);
+  setTimeout(async () => {
     const gray = roiGray(roi);
-    const {labels} = segment(gray, roi.mask, roi.w, roi.h, {diameter: d, split: roi.params.split, smooth: roi.params.smooth, faces: roi.params.faces});
+    let labels = null, note = '';
+    if (roi.params.method === 'cellpose') {
+      const [W, H] = rescaledSize(roi.w, roi.h, d);
+      if (W * H > MAX_PIXELS) note = TEXT.tooLarge;
+      else {
+        try {
+          const r = await runCellpose(gray, roi.w, roi.h, d, (a, b) => { if (roi.token === token) hint(TEXT.cellposeTiles(a, b)); });
+          // cells smaller than a fifth of the typical diameter across are noise
+          labels = clipToRegion(r.labels, roi.mask, roi.w, roi.h, Math.max(15, minPieceOf(roi))).labels;
+        } catch (e) { console.error(e); note = TEXT.cellposeFailed; }
+      }
+      if (!labels) { roi.params.method = 'classic'; if (S.rois[S.sel] === roi) setParams(roi.params); }
+    }
+    if (roi.token !== token) return;
+    if (!S.rois.includes(roi)) { viewer.classList.remove('is-busy'); hint(); return; }
+    if (!labels) labels = segment(gray, roi.mask, roi.w, roi.h, {diameter: d, split: roi.params.split, smooth: roi.params.smooth, faces: roi.params.faces}).labels;
     if (roi.labels) snapshot(roi);
     roi.labels = labels; roi.manual = {};
     let max = 0; for (const v of labels) if (v > max) max = v;
@@ -491,6 +534,7 @@ function detect(roi){
     viewer.classList.remove('is-busy');
     remeasure(roi);
     hint();
+    if (note) message(note);
   }, 30);
 }
 // The analysed brightness (channel and inversion as chosen) of a region, for the corrections that
@@ -815,10 +859,11 @@ const csv = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')
 const baseName = () => (S.img?.name || 'image').replace(/\.[^.]+$/, '');
 const csvNum = (v, d) => Number.isFinite(v) ? Number(v.toFixed(d)) : '';
 // The settings a region was detected with, so that copied results and saved files record how they were made.
-const settingsHead = () => [TEXT.cols.frame, TEXT.cols.pixel, TEXT.cols.diameter, TEXT.cols.split, TEXT.cols.smooth, TEXT.cols.faces, TEXT.cols.minArea, TEXT.cols.maxArea, TEXT.cols.edge, TEXT.cols.version, TEXT.cols.date];
+const settingsHead = () => [TEXT.cols.frame, TEXT.cols.pixel, TEXT.cols.method, TEXT.cols.diameter, TEXT.cols.split, TEXT.cols.smooth, TEXT.cols.faces, TEXT.cols.minArea, TEXT.cols.maxArea, TEXT.cols.edge, TEXT.cols.version, TEXT.cols.date];
 function settingsCols(r){
   const lim = limits(r.params), yn = v => v ? TEXT.yes : TEXT.no;
-  return [TEXT.frames[r.params.frame || 'tissue'], fmtSig(S.scale), r.params.diameter, r.params.split, r.params.smooth, yn(r.params.faces), csvNum(lim.minArea, 1), csvNum(lim.maxArea, 1), yn(lim.excludeEdge), VERSION, today()];
+  const classic = r.params.method === 'classic';
+  return [TEXT.frames[r.params.frame || 'tissue'], fmtSig(S.scale), TEXT.methods[r.params.method || 'cellpose'], r.params.diameter, classic ? r.params.split : '', classic ? r.params.smooth : '', classic ? yn(r.params.faces) : '', csvNum(lim.minArea, 1), csvNum(lim.maxArea, 1), yn(lim.excludeEdge), VERSION, today()];
 }
 // Region results as rows of cells for the copied table (same columns as the table on screen, with each
 // measure split into mean, SD and median, followed by the settings used).
