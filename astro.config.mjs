@@ -7,4 +7,6 @@ export default defineConfig({
   // Keep source photographs private; publish only selected, optimized assets.
   publicDir: './site-public',
   trailingSlash: 'always',
+  // the Cellpose worker loads ONNX Runtime with import(), so it is built as a module worker
+  vite: { worker: { format: 'es' } },
 });

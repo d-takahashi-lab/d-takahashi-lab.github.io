@@ -1,38 +1,38 @@
-// Loads ONNX Runtime Web and the cyto3 model from site-public/cellpose/ the first time Cellpose is
-// used (about 56 MB, then cached by the browser), and runs the network on the GPU (WebGPU) when the
-// browser offers it, otherwise on the CPU (WebAssembly).
-import {cellpose} from './cellpose.js';
+// Cellpose in the page: ONNX Runtime Web and the cyto3 model are loaded from site-public/cellpose/ the
+// first time they are needed (about 56 MB, then cached by the browser), and everything runs in a
+// worker (cellpose-worker.js) so that the page does not freeze. The network runs on the GPU (WebGPU)
+// when the browser offers it, otherwise on the CPU (WebAssembly).
+const DIR = new URL(`${import.meta.env.BASE_URL}cellpose/`, location.href).href;
+let worker = null, nextId = 1, loaded = false;
+const jobs = new Map();
 
-const DIR = `${import.meta.env.BASE_URL}cellpose/`;
-let ready = null;
-
-async function load(){
-  const ort = await import(/* @vite-ignore */ `${DIR}ort.webgpu.bundle.min.mjs`);
-  ort.env.wasm.wasmPaths = DIR;
-  // threads need a cross-origin isolated page, which GitHub Pages cannot provide
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 4) : 1;
-  const model = new Uint8Array(await (await fetch(`${DIR}cyto3.onnx`)).arrayBuffer());
-  let session = null, device = 'cpu';
-  if ('gpu' in navigator) {
-    try {
-      if (await navigator.gpu.requestAdapter()) { session = await ort.InferenceSession.create(model, {executionProviders: ['webgpu']}); device = 'gpu'; }
-    } catch { session = null; }
-  }
-  if (!session) session = await ort.InferenceSession.create(model, {executionProviders: ['wasm']});
-  const run = async (batch, n, ly, lx) => {
-    const out = await session.run({x: new ort.Tensor('float32', batch, [n, 2, ly, lx])});
-    return out.y.getData ? await out.y.getData() : out.y.data;
+function getWorker(){
+  if (worker) return worker;
+  worker = new Worker(new URL('./cellpose-worker.js', import.meta.url), {type: 'module'});
+  worker.onmessage = ({data}) => {
+    const job = jobs.get(data.id);
+    if (!job) return;
+    if (data.type === 'loaded') { loaded = true; job.onLoaded?.(); }
+    else if (data.type === 'progress') job.onProgress?.(data.a, data.b);
+    else { jobs.delete(data.id); if (data.type === 'done') { loaded = true; job.resolve(data); } else job.reject(new Error(data.message)); }
   };
-  return {run, device};
+  worker.onerror = e => { for (const job of jobs.values()) job.reject(new Error(e.message || 'worker')); jobs.clear(); worker = null; };
+  return worker;
+}
+function post(msg, transfer = [], handlers = {}){
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    jobs.set(id, {resolve, reject, ...handlers});
+    getWorker().postMessage({id, dir: DIR, ...msg}, transfer);
+  });
 }
 
-export const cellposeLoaded = () => ready !== null;
+export const cellposeLoaded = () => loaded;
+// Starts loading the model in the background (e.g. as soon as an image is opened).
+export function preloadCellpose(){ if (!loaded) post({type: 'load'}).catch(() => {}); }
 
-// gray: brightness with the cell walls bright (w × h); diameter in pixels.
-// Returns {labels, n, device, time}.
-export async function runCellpose(gray, w, h, diameter, onProgress){
-  if (!ready) ready = load().catch(e => { ready = null; throw e; });
-  const {run, device} = await ready;
-  const r = await cellpose(gray, w, h, diameter, run, {onProgress});
-  return {...r, device};
+// gray: brightness with the cell walls bright (w × h); diameter in pixels; cells under minPx pixels are
+// dropped. Returns {labels, n, device}. gray is handed over to the worker (not usable afterwards).
+export function runCellpose(gray, w, h, diameter, minPx, {onProgress, onLoaded} = {}){
+  return post({type: 'run', gray, w, h, diameter, minPx}, [gray.buffer], {onProgress, onLoaded});
 }

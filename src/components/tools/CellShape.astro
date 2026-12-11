@@ -41,8 +41,11 @@ const modes=[
     <h3 class="cs-step"><span>1</span>{t('画像','Image')}</h3>
     <div class="tool-buttons cs-first">
      <label class="tool-button primary cs-file">{t('画像を選ぶ','Choose image')}<input type="file" id="cs-file" accept="image/*,.tif,.tiff"/></label>
-     <button type="button" class="tool-button cs-example" data-kind="fluorescence" data-src={`${import.meta.env.BASE_URL}images/tools/cellshape-example.webp`} data-bar-um="100" data-bar-px="218" data-diameter="60" data-faces="false" data-invert="false" data-thin="false">{t('例：蛍光','Example: fluorescence')}</button>
-     <button type="button" class="tool-button cs-example" data-kind="tbo" data-src={`${import.meta.env.BASE_URL}images/tools/cellshape-example-tbo.webp`} data-bar-um="20" data-bar-px="91" data-diameter="30" data-faces="false" data-invert="true" data-thin="false">{t('例：明視野（TB-O）','Example: bright field (TB-O)')}</button>
+     <select id="cs-example" class="cs-select cs-example-select" aria-label={t('例の画像で試す','Try an example image')}>
+      <option value="">{t('例で試す…','Try an example…')}</option>
+      <option value="fluorescence" data-src={`${import.meta.env.BASE_URL}images/tools/cellshape-example.webp`} data-bar-um="100" data-bar-px="218" data-diameter="60" data-faces="false" data-invert="false" data-thin="false">{t('蛍光（10倍）','Fluorescence (10×)')}</option>
+      <option value="tbo" data-src={`${import.meta.env.BASE_URL}images/tools/cellshape-example-tbo.webp`} data-bar-um="20" data-bar-px="91" data-diameter="30" data-faces="false" data-invert="true" data-thin="false">{t('明視野・トルイジンブルー（20倍）','Bright field, toluidine blue (20×)')}</option>
+     </select>
     </div>
     <p class="tool-format" id="cs-image-info"></p>
     <div class="cs-row">

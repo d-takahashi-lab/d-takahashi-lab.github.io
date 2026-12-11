@@ -3,8 +3,8 @@
 // The page language comes from <html lang>.
 import {decodeTiff, isTiff} from './tiff.js';
 import {detectScaleBar} from './scalebar.js';
-import {clipToRegion, rescaledSize, MAX_PIXELS} from './cellpose.js';
-import {runCellpose, cellposeLoaded} from './cellpose-browser.js';
+import {rescaledSize, MAX_PIXELS} from './cellpose.js';
+import {runCellpose, cellposeLoaded, preloadCellpose} from './cellpose-browser.js';
 import {VERSION, toGray, thinLines, polygonMask, segment, measure, classify, summarise, splitCells, autoSplit, mergeCells, areAdjacent, drawCell} from './cellshape.js';
 
 const root = document.getElementById('cs');
@@ -454,19 +454,24 @@ async function loadFile(file, example){
   }
   S.whole = newWhole();
   fit(); refresh();
+  // the model (first time only) loads in the background while the scale is being set
+  if (wholeMode()) preloadCellpose();
   // with Cellpose, the whole image is detected as soon as the scale is known
   if (wholeMode() && S.scale > 0) detect(S.whole, true);
 }
-document.querySelectorAll('.cs-example').forEach(button => button.addEventListener('click', async () => {
-  button.disabled = true;
+$('example').addEventListener('change', async e => {
+  const select = e.currentTarget, option = select.selectedOptions[0];
+  if (!option?.value) return;
+  select.disabled = true;
   try {
-    const res = await fetch(button.dataset.src);
+    const res = await fetch(option.dataset.src);
     if (!res.ok) throw new Error();
-    const {barUm, barPx, diameter, faces, invert, thin, kind} = button.dataset;
+    const {barUm, barPx, diameter, faces, invert, thin} = option.dataset, kind = option.value;
     await loadFile(new File([await res.blob()], `example-${kind}.webp`, {type: 'image/webp'}), {barUm: +barUm, barPx: +barPx, diameter: +diameter, faces, invert, thin, kind});
   } catch { message(TEXT.cannotRead); }
-  button.disabled = false;
-}));
+  // back to the prompt, so the same example can be chosen again
+  select.value = ''; select.disabled = false;
+});
 $('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
 viewer.addEventListener('dragover', e => { e.preventDefault(); viewer.classList.add('is-drag'); });
 viewer.addEventListener('dragleave', () => viewer.classList.remove('is-drag'));
@@ -599,9 +604,11 @@ function detect(roi, keepMessage = false){
       if (W * H > MAX_PIXELS) note = TEXT.tooLarge;
       else {
         try {
-          const r = await runCellpose(gray, roi.w, roi.h, d, (a, b) => { if (roi.token === token) hint(TEXT.cellposeTiles(a, b)); });
           // cells smaller than a fifth of the typical diameter across are noise
-          labels = clipToRegion(r.labels, roi.mask, roi.w, roi.h, Math.max(15, minPieceOf(roi))).labels;
+          labels = (await runCellpose(gray, roi.w, roi.h, d, Math.max(15, minPieceOf(roi)), {
+            onLoaded: () => { if (roi.token === token) hint(TEXT.detecting); },
+            onProgress: (a, b) => { if (roi.token === token) hint(TEXT.cellposeTiles(a, b)); },
+          })).labels;
         } catch (e) { console.error(e); note = TEXT.cellposeFailed; }
       }
     } else labels = segment(gray, roi.mask, roi.w, roi.h, {diameter: d, split: roi.params.split, smooth: roi.params.smooth, faces: roi.params.faces}).labels;
