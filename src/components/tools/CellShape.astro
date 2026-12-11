@@ -60,8 +60,9 @@ const modes=[
     <h3 class="cs-step"><span>2</span>{t('スケール','Scale')}</h3>
     <div class="cs-pair">
      <label class="tool-label" for="cs-bar">{t('スケールバーの長さ (µm)','Scale bar length (µm)')}</label>
-     <input type="number" id="cs-bar" class="cs-input" value="100" min="0" step="any"/>
+     <input type="number" id="cs-bar" class="cs-input" min="0" step="any" placeholder={t('例：100','e.g. 100')}/>
     </div>
+    <p class="cs-note">{t('画像を読み込むと、スケールバーを自動で探して黄色の枠で示します。バーに書かれた長さ（µm）を入力してください。見つからないときや違う線を選んだときは、「スケールバーをなぞる」で両端をクリックします。','When an image is loaded, the scale bar is found automatically and marked in yellow. Type the length written on the bar (µm). If no bar is found or the wrong line is marked, use “Trace the scale bar” and click its two ends.')}</p>
     <div class="tool-buttons cs-first"><button type="button" class="tool-button" id="cs-draw-scale" disabled>{t('スケールバーをなぞる','Trace the scale bar')}</button></div>
     <div class="cs-pair">
      <label class="tool-label" for="cs-scale">{t('1ピクセルの長さ (µm)','Pixel size (µm)')}</label>

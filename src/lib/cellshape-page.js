@@ -2,6 +2,7 @@
 // and shows, saves and copies the results. All image analysis lives in cellshape.js.
 // The page language comes from <html lang>.
 import {decodeTiff, isTiff} from './tiff.js';
+import {detectScaleBar} from './scalebar.js';
 import {clipToRegion, rescaledSize, MAX_PIXELS} from './cellpose.js';
 import {runCellpose, cellposeLoaded} from './cellpose-browser.js';
 import {VERSION, toGray, thinLines, polygonMask, segment, measure, classify, summarise, splitCells, autoSplit, mergeCells, areAdjacent, drawCell} from './cellshape.js';
@@ -36,6 +37,10 @@ const TEXT = en ? {
   methods: {cellpose: 'Cellpose', classic: 'Classic'},
   scaleSet: (px, um, s) => `Scale bar: ${px.toFixed(1)} px = ${um} µm → ${fmtSig(s)} µm per pixel`,
   scaleSaved: 'Using the pixel size from your last session in this browser. Check it matches this image.',
+  barFound: px => `Scale bar found (${px} px, marked in yellow). Type its length in µm in step 2.`,
+  barSame: (px, um, s) => `Scale bar found (${px} px, marked in yellow), the same length as last time, so it was taken as ${um} µm → ${fmtSig(s)} µm per pixel. Change the length in step 2 if it differs.`,
+  barNone: 'No scale bar was found. Trace it (step 2) or type the pixel size.',
+  barNeedUm: 'Type the length of the scale bar in µm.',
   notAdjacent: 'These two cells do not touch. Choose neighbouring cells.',
   noSplit: 'The line did not cut a cell into two. Draw it right across one cell, from wall to wall, with its middle inside that cell.',
   noAuto: 'No wall was found inside this cell. Cut it with “Cut along a line”, drawing the line along the wall.',
@@ -89,6 +94,10 @@ const TEXT = en ? {
   methods: {cellpose: 'Cellpose', classic: '従来の方法'},
   scaleSet: (px, um, s) => `スケールバー：${px.toFixed(1)}ピクセル = ${um} µm → 1ピクセル ${fmtSig(s)} µm`,
   scaleSaved: 'このブラウザで前回使った値を入れています。この画像に合っているか確かめてください。',
+  barFound: px => `スケールバーを見つけました（${px}ピクセル、黄色の枠）。手順2でバーの長さ (µm) を入力してください。`,
+  barSame: (px, um, s) => `スケールバーを見つけました（${px}ピクセル、黄色の枠）。前回と同じ長さのバーなので ${um} µm とし、1ピクセル ${fmtSig(s)} µm にしました。違うときは手順2で長さを直してください。`,
+  barNone: 'スケールバーが見つかりませんでした。手順2でなぞるか、1ピクセルの長さを入力してください。',
+  barNeedUm: 'スケールバーの長さ (µm) を入力してください。',
   notAdjacent: 'この2つの細胞は接していません。隣り合う細胞を選んでください。',
   noSplit: '線で細胞が2つに分かれませんでした。1つの細胞を横切るように、壁から壁まで線を引いてください（線の中点がその細胞の中に来るようにします）。',
   noAuto: 'この細胞の中に壁が見つかりませんでした。「線を引いて切り分ける」で、壁に沿って線を引いてください。',
@@ -155,6 +164,7 @@ const S = {
   scale: NaN,                // µm per pixel
   rois: [], sel: -1, nextId: 1,
   tool: null,                // 'scale' | 'roi' while drawing
+  bar: null,                 // scale bar found or traced: {length, x0, x1, y0, y1} or {length, line}
   pts: [],                   // points of the line or polygon being drawn (image coordinates)
   hover: null,
   pick: null,                // {roi, label}: cell shown in the info panel or first cell to join
@@ -164,6 +174,8 @@ let history = [];            // undo snapshots: {roi, labels, manual, next}
 
 // the pixel size last set by the user in this browser (not the example's)
 function savedScale(){ try { const s = parseFloat(localStorage.getItem('cellshape-scale')); return s > 0 ? s : NaN; } catch { return NaN; } }
+// the last scale bar the user gave a length to: {px, um}
+function savedBar(){ try { const b = JSON.parse(localStorage.getItem('cellshape-bar')); return b?.px > 0 && b?.um > 0 ? b : null; } catch { return null; } }
 { const s = savedScale(); if (s > 0) { S.scale = s; $('scale').value = fmtSig(s); } }
 
 /* ---------- Canvas ---------- */
@@ -215,6 +227,12 @@ function draw(){
   S.rois.forEach(r => { if (r.overlay) ctx.drawImage(r.overlay, r.x0, r.y0); });
   ctx.restore();
   drawVectors(ctx, toScreen, 1, W, H);
+  // the scale bar found or traced
+  if (S.bar && S.tool !== 'scale') {
+    ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2; ctx.setLineDash([]);
+    if (S.bar.line) { const [[a, b], [c, d]] = S.bar.line.map(p => toScreen(...p)); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
+    else { const [a, b] = toScreen(S.bar.x0 - 3, S.bar.y0 - 3), [c, d] = toScreen(S.bar.x1 + 4, S.bar.y1 + 4); ctx.strokeRect(a, b, c - a, d - b); }
+  }
   // the line or polygon being drawn
   if (S.pts.length && (S.tool || mode() === 'split' || mode() === 'draw')) {
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([]);
@@ -365,6 +383,7 @@ async function loadFile(file, example){
   $('image-info').textContent = TEXT.imageInfo(file.name, im.w, im.h);
   ['draw-scale', 'draw-roi', 'detect'].forEach(id => { $(id).disabled = false; });
   $('modes').disabled = false;
+  S.bar = detectScaleBar(im.rgba, im.w, im.h);
   if (example) {
     // settings of the example come from the button's data attributes; its scale is not remembered as
     // the user's own
@@ -381,7 +400,21 @@ async function loadFile(file, example){
       for (const id of ['bar', 'diameter']) $(id).value = $(id).defaultValue;
       $('faces').checked = $('faces').defaultChecked;
     }
-    message([im.note, S.scale > 0 ? TEXT.scaleSaved : ''].filter(Boolean).join('\n'));
+    // a bar of the same length in pixels as the last one the user measured is taken to be the same
+    // bar (same objective); otherwise its length in µm is asked for
+    let note = S.scale > 0 ? TEXT.scaleSaved : TEXT.barNone;
+    if (S.bar) {
+      const px = S.bar.length, last = savedBar();
+      if (last && Math.abs(last.px - px) <= 1) {
+        $('bar').value = last.um; S.scale = last.um / px; $('scale').value = fmtSig(S.scale);
+        note = TEXT.barSame(px, last.um, S.scale);
+      } else {
+        $('bar').value = ''; S.scale = NaN; $('scale').value = '';
+        note = TEXT.barFound(px);
+        $('bar').focus({preventScroll: true});
+      }
+    }
+    message([im.note, note].filter(Boolean).join('\n'));
   }
   fit(); refresh();
 }
@@ -572,13 +605,20 @@ function setScale(s){
   refresh(); renderAll();
 }
 $('scale').addEventListener('change', () => { const s = num('scale'); if (s > 0) { setScale(s); message(''); } });
+// The pixel size from the bar found or traced and its length in µm.
+function scaleFromBar(){
+  if (!S.bar) return;
+  const um = num('bar');
+  if (!(um > 0)) { message(TEXT.barNeedUm); $('bar').focus({preventScroll: true}); return; }
+  const s = um / S.bar.length;
+  $('scale').value = fmtSig(s); setScale(s); message(TEXT.scaleSet(S.bar.length, um, s));
+  if (!S.fromExample) try { localStorage.setItem('cellshape-bar', JSON.stringify({px: S.bar.length, um})); } catch {}
+}
+$('bar').addEventListener('change', scaleFromBar);
 function finishLine(){
   const [[x1, y1], [x2, y2]] = S.pts;
   const len = Math.hypot(x2 - x1, y2 - y1);
-  if (S.tool === 'scale' && len > 0) {
-    const um = num('bar');
-    if (um > 0) { const s = um / len; $('scale').value = fmtSig(s); setScale(s); message(TEXT.scaleSet(len, um, s)); }
-  }
+  if (S.tool === 'scale' && len > 0) { S.bar = {length: len, line: [[x1, y1], [x2, y2]]}; setTool(null); scaleFromBar(); return; }
   setTool(null);
 }
 function setTool(t){
