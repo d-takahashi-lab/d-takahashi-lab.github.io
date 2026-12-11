@@ -405,12 +405,16 @@ async function readImage(file){
   g.drawImage(src, 0, 0);
   return {canvas: c, rgba: g.getImageData(0, 0, w, h).data, w, h, note: ''};
 }
+let loadCount = 0;
 async function loadFile(file, example){
   if (!file) return;
   if (S.rois.length && !confirm(TEXT.replace)) return;
   message(TEXT.loading);
+  // the image chosen last wins, even if an earlier one finishes reading later
+  const loadId = loadCount = loadCount + 1;
   let im;
-  try { im = await readImage(file); } catch (e) { message(e.message); return; }
+  try { im = await readImage(file); } catch (e) { if (loadId === loadCount) message(e.message); return; }
+  if (loadId !== loadCount) return;
   S.img = {w: im.w, h: im.h, name: file.name, canvas: im.canvas, rgba: im.rgba};
   S.rois = []; S.sel = -1; S.nextId = 1; S.tool = null; S.pts = []; S.pick = null; S.whole = null; history = [];
   $('drop').hidden = true;
@@ -582,7 +586,9 @@ document.querySelectorAll('input[name=cs-method]').forEach(el => el.addEventList
   if (!S.img || !(S.scale > 0)) return;
   if (m === 'cellpose') detect(S.whole); else S.rois.forEach(detect);
 }));
-// Detects the cells of the whole image (Cellpose) or of one region (classic).
+// Detects the cells of the whole image (Cellpose) or of one region (classic). The viewer shows it is
+// busy until every detection started has finished.
+let running = 0;
 function detect(roi, keepMessage = false){
   if (!S.img) return message(TEXT.needImage);
   if (!roi) return message(TEXT.needRoi);
@@ -592,7 +598,7 @@ function detect(roi, keepMessage = false){
   if (!(d >= 4)) return message(TEXT.tooSmallCell);
   // a newer detection of the same region replaces one still running
   const token = roi.token = (roi.token || 0) + 1;
-  roi.running = true;
+  roi.running = true; running++;
   if (!keepMessage) message('');
   viewer.classList.add('is-busy');
   hint(roi.whole && !cellposeLoaded() ? TEXT.loadingModel : TEXT.detecting);
@@ -609,14 +615,15 @@ function detect(roi, keepMessage = false){
             onLoaded: () => { if (roi.token === token) hint(TEXT.detecting); },
             onProgress: (a, b) => { if (roi.token === token) hint(TEXT.cellposeTiles(a, b)); },
           })).labels;
-        } catch (e) { console.error(e); note = TEXT.cellposeFailed; }
+        } catch (e) { if (e.message !== 'superseded') console.error(e); note = TEXT.cellposeFailed; }
       }
     } else labels = segment(gray, roi.mask, roi.w, roi.h, {diameter: d, split: roi.params.split, smooth: roi.params.smooth, faces: roi.params.faces}).labels;
+    if (--running === 0) viewer.classList.remove('is-busy');
+    // a newer detection of the same cells has been started
     if (roi.token !== token) return;
     roi.running = false;
-    viewer.classList.remove('is-busy');
     // the image was replaced, the region deleted or the method switched in the meantime
-    if (roi.whole ? S.whole !== roi || !wholeMode() : !S.rois.includes(roi) || wholeMode()) { hint(); return; }
+    if (roi.whole ? S.whole !== roi || !wholeMode() : !S.rois.includes(roi) || wholeMode()) { if (!running) hint(); return; }
     if (!labels) { hint(); message(note); return; }
     if (roi.labels) snapshot(roi);
     roi.labels = labels; roi.manual = {};

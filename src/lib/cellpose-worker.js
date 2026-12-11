@@ -24,9 +24,17 @@ async function load(dir){
   return {run, device};
 }
 
-self.onmessage = async ({data}) => {
+// One job at a time: the network must not run twice at once (with WebGPU a second run would hang).
+// A run that a newer run has replaced while waiting is skipped.
+let queue = Promise.resolve(), latestRun = 0;
+self.onmessage = ({data}) => {
+  if (data.type === 'run') latestRun = data.id;
+  queue = queue.then(() => handle(data));
+};
+async function handle(data){
   const {id} = data;
   try {
+    if (data.type === 'run' && id !== latestRun) return self.postMessage({id, type: 'error', message: 'superseded'});
     if (!ready) ready = load(data.dir).catch(e => { ready = null; throw e; });
     const {run, device} = await ready;
     if (data.type === 'load') return self.postMessage({id, type: 'done', device});
@@ -39,4 +47,4 @@ self.onmessage = async ({data}) => {
   } catch (e) {
     self.postMessage({id, type: 'error', message: String(e?.message || e)});
   }
-};
+}
