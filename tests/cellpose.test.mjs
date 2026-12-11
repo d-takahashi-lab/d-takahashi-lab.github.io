@@ -3,7 +3,7 @@
 // (all 184 cells of the example image match Cellpose 3.1.1.1 with resample = False).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize99, resize, runTiled, computeMasks, maskFlows, fillAndClean, resizeLabels, clipToRegion, cellpose, rescaledSize, MAX_PIXELS} from '../src/lib/cellpose.js';
+import {normalize99, resize, runTiled, computeMasks, maskFlows, fillAndClean, resizeLabels, smoothLabels, clipToRegion, cellpose, rescaledSize, MAX_PIXELS} from '../src/lib/cellpose.js';
 
 // Two discs side by side, labelled 1 and 2.
 function discs(w, h, r){
@@ -90,4 +90,24 @@ test('very large rescaled images are refused', async () => {
   const [W, H] = rescaledSize(4000, 4000, 10);
   assert.ok(W * H > MAX_PIXELS);
   await assert.rejects(cellpose(new Float32Array(16e6), 4000, 4000, 10, async () => { throw new Error('not reached'); }), RangeError);
+});
+
+test('smooth scaling follows the interpolated probability and keeps neighbouring masks apart', () => {
+  // a small 8 × 8 mask image: a disc of label 1 (probability +5 inside, −5 outside) and label 2 next to it
+  const W = 8, H = 8, small = new Int32Array(W * H), prob = new Float32Array(W * H).fill(-5);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if ((x - 3) ** 2 + (y - 3.5) ** 2 < 6) { small[y * W + x] = 1; prob[y * W + x] = 5; }
+    else if (x >= 6 && y >= 2 && y <= 5) { small[y * W + x] = 2; prob[y * W + x] = 5; }
+  }
+  const k = 6, w = W * k, h = H * k, near = resizeLabels(small, W, H, w, h), smooth = smoothLabels(small, prob, W, H, w, h);
+  // the same cells, covering about the same area
+  for (const L of [1, 2]) {
+    const a = near.filter(v => v === L).length, b = smooth.filter(v => v === L).length;
+    assert.ok(Math.abs(a - b) / a < 0.15, `label ${L}: ${a} vs ${b}`);
+  }
+  // fewer outline pixels: the blocky steps are gone
+  const edges = L => { let e = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, v = L[i]; if (v && (L[i - 1] !== v || L[i + 1] !== v || L[i - w] !== v || L[i + w] !== v)) e++; } return e; };
+  assert.ok(edges(smooth) < edges(near), `${edges(smooth)} vs ${edges(near)}`);
+  // nothing where the probability is negative everywhere around
+  assert.equal(smooth[0], 0);
 });
