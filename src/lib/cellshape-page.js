@@ -66,7 +66,7 @@ const TEXT = en ? {
     draw: 'Click around the cell’s outline; click the first point, double-click or press Enter to finish. Esc cancels.',
   },
   legend: (name, lo, hi, unit) => `${name}: ${lo} – ${hi}${unit}`,
-  greyNote: 'Grey: detected but not measured (cut by the edge of the region or image, outside the area range, or left out by hand). Blue: intercellular space. Faint: outside every region.',
+  greyNote: 'Grey: detected but not measured (cut by the edge of the region or image, outside the area range, or left out by hand). Outline only: intercellular space. Faint: outside every region.',
   copied: 'Copied',
   cols: {image: 'Image', region: 'Region', name: 'Name', cell: 'Cell', status: 'Status', count: 'Cells', tissueArea: 'Tissue area (µm²)', frame: 'Region drawn around', method: 'Detection method', whole: 'Whole cells', cut: 'Cells cut by the edge', measured: 'Cells measured', density: 'Cell density (/mm²)', space: 'Intercellular space (%)', roiArea: 'Region area (µm²)', angle: 'Angle (°)', feretAngle: 'Feret angle (°)', x: 'Centroid x (µm)', y: 'Centroid y (µm)', pixel: 'Pixel size (µm)', diameter: 'Typical cell diameter (µm)', split: 'Splitting', smooth: 'Outline smoothing', faces: 'Wall-face cells searched', minArea: 'Minimum area (µm²)', maxArea: 'Maximum area (µm²)', edge: 'Edge cells excluded', version: 'Tool version', date: 'Date analysed'},
   stat: {mean: 'mean', sd: 'SD', median: 'median'},
@@ -126,7 +126,7 @@ const TEXT = en ? {
     draw: '細胞の輪郭に沿ってクリックしていき、最初の点のクリック・ダブルクリック・Enterキーで閉じます。Escキーで取り消します。',
   },
   legend: (name, lo, hi, unit) => `${name}：${lo} – ${hi}${unit}`,
-  greyNote: '灰色：検出したが計測していない細胞（領域か画像の縁にかかる・面積が範囲外・手で除外）。青：細胞間隙。薄い色：どの領域にも入っていない細胞。',
+  greyNote: '灰色：検出したが計測していない細胞（領域か画像の縁にかかる・面積が範囲外・手で除外）。輪郭だけ：細胞間隙。薄い色：どの領域にも入っていない細胞。',
   copied: 'コピーしました',
   cols: {image: '画像', region: '領域', name: '名前', cell: '番号', status: '状態', count: '細胞数', tissueArea: '組織の面積 (µm²)', frame: '領域の描き方', method: '検出方法', whole: '縁にかからない細胞', cut: '縁にかかる細胞', measured: '計測数', density: '細胞密度 (/mm²)', space: '細胞間隙 (%)', roiArea: '領域の面積 (µm²)', angle: '角度 (°)', feretAngle: 'フェレ径の角度 (°)', x: '重心 x (µm)', y: '重心 y (µm)', pixel: '1ピクセルの長さ (µm)', diameter: '細胞の直径の目安 (µm)', split: '分け方', smooth: '輪郭のなめらかさ', faces: '面の細胞を探した', minArea: '最小面積 (µm²)', maxArea: '最大面積 (µm²)', edge: '縁の細胞を除外', version: 'ツールのバージョン', date: '解析日'},
   stat: {mean: '平均', sd: '標準偏差', median: '中央値'},
@@ -359,7 +359,7 @@ function renderOverlay(r, metric, range){
   const inRegion = r.whole && S.rois.length ? new Set(S.rois.flatMap(x => x.labels ? [] : x.cells.map(c => c.label))) : null;
   for (const c of r.cells) {
     let rgb, a = 95, line = [255, 255, 255, 235];
-    if (c.status === 'space') { rgb = [70, 130, 230]; a = 120; line = [150, 190, 255, 220]; }
+    if (c.status === 'space') { rgb = [0, 0, 0]; a = 0; } // intercellular space: outline only, no colour
     else if (c.status !== 'ok') { rgb = [150, 150, 150]; a = 45; line = [190, 190, 190, 150]; }
     else if (range) { rgb = ramp((c[metric] - range.lo) / (range.hi - range.lo)); a = 150; }
     else rgb = hsl((c.label * 137.508) % 360, 0.75, 0.55);

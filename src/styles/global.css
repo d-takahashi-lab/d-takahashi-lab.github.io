@@ -1823,6 +1823,8 @@ footer {
   top: var(--space-4);
   max-height: calc(100vh - var(--space-5));
   overflow-y: auto;
+  /* Keeps room for the scrollbar, so that its appearing does not narrow the image, change its height and make it disappear again. */
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
