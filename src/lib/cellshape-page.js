@@ -354,7 +354,9 @@ function renderAll(){
 function renderOverlay(r, metric, range){
   if (!r.labels) { r.overlay = null; return; }
   const {w, h, labels} = r, fill = $('show-fill').checked, lines = $('show-line').checked;
-  const colors = new Map();
+  const colors = new Map(), space = new Set(r.cells.filter(c => c.status === 'space').map(c => c.label));
+  // neighbouring intercellular spaces are drawn as one, without a line between them
+  const same = (L, M) => M === L || (space.has(L) && space.has(M));
   // once regions are drawn, cells of the whole image outside every region are faint
   const inRegion = r.whole && S.rois.length ? new Set(S.rois.flatMap(x => x.labels ? [] : x.cells.map(c => c.label))) : null;
   for (const c of r.cells) {
@@ -374,7 +376,7 @@ function renderOverlay(r, metric, range){
     if (!L) continue;
     const col = colors.get(L);
     if (!col) continue;
-    const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1 || labels[i - 1] !== L || labels[i + 1] !== L || labels[i - w] !== L || labels[i + w] !== L;
+    const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1 || !same(L, labels[i - 1]) || !same(L, labels[i + 1]) || !same(L, labels[i - w]) || !same(L, labels[i + w]);
     const c = edge && lines ? col.line : col.fill;
     d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = c[3];
   }
