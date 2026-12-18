@@ -72,6 +72,8 @@ const TEXT = en ? {
   stat: {mean: 'mean', sd: 'SD', median: 'median'},
   yes: 'yes', no: 'no',
   frames: {tissue: 'whole tissue', part: 'part of a tissue'},
+  frameOptions: {tissue: 'Whole tissue', part: 'Part of a tissue'},
+  frameOf: n => `How region ${n} is drawn`,
   footer: (v, url, date, image, scale) => `Analysed with Cell Shape Analyzer version ${v} (${url}) on ${date}. Image: ${image}; pixel size ${fmtSig(scale)} µm.`,
 } : {
   status: {ok: '計測', edge: '領域か画像の縁にかかる', small: '最小面積より小さい', large: '最大面積より大きい', excluded: '手で除外', space: '細胞間隙'},
@@ -130,6 +132,8 @@ const TEXT = en ? {
   stat: {mean: '平均', sd: '標準偏差', median: '中央値'},
   yes: 'はい', no: 'いいえ',
   frames: {tissue: '組織全体', part: '組織の一部'},
+  frameOptions: {tissue: '組織全体', part: '組織の一部'},
+  frameOf: n => `領域${n}の描き方`,
   footer: (v, url, date, image, scale) => `Cell Shape Analyzer バージョン${v}（${url}）で${date}に解析。画像：${image}、1ピクセル ${fmtSig(scale)} µm。`,
 };
 
@@ -488,7 +492,6 @@ function params(){
 function setParams(p){
   $('diameter').value = p.diameter; $('split').value = p.split; $('split-out').value = p.split;
   $('smooth').value = p.smooth; $('smooth-out').value = p.smooth;
-  document.querySelector(`input[name=cs-frame][value=${p.frame || 'tissue'}]`).checked = true;
   document.querySelector(`input[name=cs-method][value=${p.method || 'cellpose'}]`).checked = true;
   showMethod();
   $('min').value = Number.isFinite(p.minArea) ? p.minArea : ''; $('max').value = Number.isFinite(p.maxArea) ? p.maxArea : '';
@@ -514,8 +517,8 @@ function addRoi(poly){
 function select(i){
   S.sel = i;
   const r = S.rois[i];
-  // with Cellpose the detection settings belong to the whole image; a region only has its frame
-  if (r) { if (wholeMode()) document.querySelector(`input[name=cs-frame][value=${r.params.frame || 'tissue'}]`).checked = true; else setParams(r.params); }
+  // with Cellpose the detection settings belong to the whole image
+  if (r && !wholeMode()) setParams(r.params);
   refresh();
 }
 function removeRoi(i){
@@ -531,8 +534,9 @@ function renderRoiList(){
   const ul = $('rois');
   ul.innerHTML = S.rois.map((r, i) => `<li class="${i === S.sel ? 'is-selected' : ''}">
     <button type="button" class="cs-roi" data-i="${i}" aria-pressed="${i === S.sel}"><span class="cs-swatch" style="background:${roiColor(r)}"></span>${esc(TEXT.roiItem(r.id, hasResult(r) ? Math.round(summarise(r.cells, r.area * S.scale * S.scale, r.params.frame).count * 10) / 10 : null))}</button>
-    <input type="text" class="cs-roi-name" data-name="${i}" list="cs-names" autocomplete="off" value="${esc(r.name)}" aria-label="${esc(TEXT.nameOf(r.id))}"/>
-    <button type="button" class="cs-remove" data-remove="${i}">${TEXT.remove}</button></li>`).join('');
+    <button type="button" class="cs-remove" data-remove="${i}">${TEXT.remove}</button>
+    <input type="text" class="cs-roi-name" data-name="${i}" list="cs-names" autocomplete="off" value="${esc(r.name)}" placeholder="${esc(TEXT.cols.name)}" aria-label="${esc(TEXT.nameOf(r.id))}"/>
+    <select class="cs-select cs-roi-frame" data-frame="${i}" aria-label="${esc(TEXT.frameOf(r.id))}">${['tissue', 'part'].map(f => `<option value="${f}"${(r.params.frame || 'tissue') === f ? ' selected' : ''}>${esc(TEXT.frameOptions[f])}</option>`).join('')}</select></li>`).join('');
 }
 $('rois').addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -548,27 +552,33 @@ $('rois').addEventListener('input', e => {
   redraw();
 });
 $('rois').addEventListener('change', e => {
-  const i = e.target.dataset.name;
-  if (i == null) return;
-  S.rois[+i].name = e.target.value.trim();
+  const {name, frame} = e.target.dataset;
+  // how a region was drawn only changes the counting
+  if (frame != null) S.rois[+frame].params.frame = e.target.value;
+  else if (name != null) S.rois[+name].name = e.target.value.trim();
+  else return;
   refresh(); redraw();
 });
-// How the region was drawn only changes the counting.
-document.querySelectorAll('input[name=cs-frame]').forEach(el => el.addEventListener('change', () => {
-  const r = S.rois[S.sel];
-  if (r) { r.params = params(); refresh(); }
-}));
 // Settings belong to the whole image (Cellpose) or the selected region (classic); they take effect when
 // cells are detected again, except the area limits and the edge rule, which only change the classification.
 ['diameter', 'split', 'smooth', 'faces', 'min', 'max', 'edge'].forEach(id => $(id).addEventListener('input', () => {
   $('split-out').value = $('split').value; $('smooth-out').value = $('smooth').value;
   const r = wholeMode() ? S.whole : S.rois[S.sel];
   if (!r) return;
-  r.params = params();
+  r.params = {...params(), frame: r.params.frame};
   if (['min', 'max', 'edge'].includes(id) && r.labels) remeasure(r);
 }));
-// With Cellpose, a new typical diameter re-detects the whole image.
-$('diameter').addEventListener('change', () => { if (wholeMode() && S.whole?.labels) detect(S.whole); });
+// A new typical diameter re-detects the whole image (Cellpose) or the selected region (classic).
+$('diameter').addEventListener('change', () => {
+  const r = wholeMode() ? S.whole : S.rois[S.sel];
+  if (r?.labels) detect(r);
+  detectPending();
+});
+// Classic: regions that could not be detected yet (no scale, too small a diameter) are detected once
+// the settings allow it.
+function detectPending(){
+  if (!wholeMode() && S.scale > 0) S.rois.filter(r => !r.labels && !r.running).forEach(r => detect(r, true));
+}
 
 /* ---------- Detection and measurement ---------- */
 // The sliders and the wall-face option belong to the classic method only.
@@ -584,7 +594,7 @@ document.querySelectorAll('input[name=cs-method]').forEach(el => el.addEventList
   if (S.whole) { S.whole.labels = null; S.whole.overlay = null; S.whole.cells = []; S.whole.byLabel = new Map(); S.whole.manual = {}; }
   refresh(); renderAll();
   if (!S.img || !(S.scale > 0)) return;
-  if (m === 'cellpose') detect(S.whole); else S.rois.forEach(detect);
+  if (m === 'cellpose') detect(S.whole); else S.rois.forEach(r => detect(r));
 }));
 // Detects the cells of the whole image (Cellpose) or of one region (classic). The viewer shows it is
 // busy until every detection started has finished.
@@ -593,7 +603,8 @@ function detect(roi, keepMessage = false){
   if (!S.img) return message(TEXT.needImage);
   if (!roi) return message(TEXT.needRoi);
   if (!(S.scale > 0)) return message(TEXT.needScale);
-  roi.params = params();
+  // the settings on screen, but each region keeps how it was drawn
+  roi.params = {...params(), frame: roi.params?.frame || params().frame};
   const d = roi.params.diameter / S.scale;
   if (!(d >= 4)) return message(TEXT.tooSmallCell);
   // a newer detection of the same region replaces one still running
@@ -659,10 +670,10 @@ function remeasure(roi, render = true){
 $('detect').addEventListener('click', () => detect(wholeMode() ? S.whole : S.rois[S.sel]));
 // The two sliders re-detect the selected region when released (detect keeps an undo snapshot).
 ['split', 'smooth'].forEach(id => $(id).addEventListener('change', () => { const r = S.rois[S.sel]; if (r?.labels) detect(r); }));
-// Re-detect when the image channel changes.
+// The channel and wall settings belong to the image: every detection is made again.
 ['channel', 'invert', 'thin'].forEach(id => $(id).addEventListener('change', () => {
-  const r = wholeMode() ? S.whole : S.rois[S.sel];
-  if (r?.labels) detect(r);
+  (wholeMode() ? [S.whole] : S.rois).forEach(r => { if (r?.labels) detect(r); });
+  detectPending();
 }));
 
 /* ---------- Scale ---------- */
@@ -673,6 +684,7 @@ function setScale(s){
   refresh(); renderAll();
   // the cell diameter in pixels has changed, so Cellpose looks at the image again
   if (wholeMode() && S.whole) detect(S.whole, true);
+  detectPending();
 }
 $('scale').addEventListener('change', () => { const s = num('scale'); if (s > 0) { setScale(s); message(''); } });
 // The pixel size from the bar found or traced and its length in µm.

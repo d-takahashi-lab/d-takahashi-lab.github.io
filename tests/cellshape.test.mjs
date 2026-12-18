@@ -93,6 +93,18 @@ test('segmentation finds one cell per compartment', () => {
   for (const c of cells) assert.ok(c.area > 33 * 33 && c.area < 44 * 44, `area ${c.area}`);
 });
 
+test('faint walls on a bright background are still found (no rounding loss of the seeds)', () => {
+  // 4 × 4 cells of 40 px with 3-px walls only 2 grey levels brighter than the inside
+  const w = 163, h = 163, g = new Float32Array(w * h), mask = new Uint8Array(w * h).fill(1);
+  for (const [base, wall] of [[200, 2], [150, 8], [240, 1]]) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[y * w + x] = (base + (x % 40 < 3 || y % 40 < 3 ? wall : 0)) / 255;
+    for (const split of [5, 9]) {
+      const n = new Set(segment(g, mask, w, h, {diameter: 40, split, smooth: 0}).labels); n.delete(0);
+      assert.equal(n.size, 16, `base ${base}, wall +${wall}, split ${split}`);
+    }
+  }
+});
+
 test('a cell can be split along a line and merged again', () => {
   const w = 60, h = 30, labels = new Int32Array(w * h);
   for (let y = 5; y < 25; y++) for (let x = 10; x < 50; x++) labels[y * w + x] = 1;
@@ -180,6 +192,17 @@ test('a drawn outline becomes a new cell; cut-off pieces are tidied', () => {
   assert.equal(count(7), 100); assert.equal(count(1), 500); assert.equal(count(8), 200);
 });
 
+test('an outline drawn across a gap in the region keeps only its largest piece', () => {
+  // a U-shaped region: the outline spans both arms (6 × 6 left, 6 × 10 right)
+  const w = 30, h = 20, mask = new Uint8Array(w * h), labels = new Int32Array(w * h), inside = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[y * w + x] = x < 10 || x >= 20 || y >= 15 ? 1 : 0;
+  for (let y = 2; y < 8; y++) for (let x = 4; x < 30; x++) inside[y * w + x] = 1;
+  labels[2 * w + 4] = 3;
+  drawCell(labels, mask, w, h, inside, 1, 20);
+  assert.equal(labels.filter(v => v === 1).length, 60);
+  assert.equal(labels[2 * w + 4], 3);
+});
+
 test('cells cut through a wall face (bright areas) are found when asked', () => {
   // dark compartments 60 px apart with bright walls; one compartment shows a wall face instead of a
   // dark interior: evenly bright (plateau) or a soft bright patch (bump)
@@ -224,6 +247,10 @@ test('cells keep only their largest piece', () => {
   keepLargestPieces(labels, w, h);
   assert.equal(labels[7], 2);
   assert.equal(labels.filter(v => v === 1).length, 9);
+  // a piece with no other cell beside it is dropped
+  const apart = new Int32Array([3, 3, 3, 0, 0, 3, 0, 0, 0, 0]);
+  keepLargestPieces(apart, 10, 1);
+  assert.deepEqual([...apart], [3, 3, 3, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 test('classification and summary', () => {
@@ -250,4 +277,8 @@ test('classification and summary', () => {
   assert.equal(summarise(cells, 4000).measured, 4); assert.equal(summarise(cells, 4000).count, 2);
   // no whole cells in a sample: each cut cell counts as one half
   assert.equal(summarise([{area: 50, edge: true, status: 'edge'}], 1000, 'part').count, 0.5);
+  // a cell with only a sliver inside the region is still a cut cell (it counts by that fraction)
+  const sliver = classify([{label: 1, area: 100, edge: false}, {label: 2, area: 5, edge: true}], {minArea: 10});
+  assert.deepEqual(sliver.map(c => c.status), ['ok', 'edge']);
+  assert.equal(summarise(sliver, 1000, 'part').count, 1.05);
 });

@@ -3,7 +3,7 @@
 // Images are row-major arrays of width w and height h. Coordinates are pixels with y pointing down;
 // reported angles follow ImageJ (counter-clockwise from the x axis, as if y pointed up).
 
-export const VERSION = '2.4';
+export const VERSION = '2.5';
 
 /* ---------- Image preparation ---------- */
 // Grey values 0–1 from RGBA pixels. 'auto' takes the brightest channel, which keeps the full signal
@@ -197,14 +197,28 @@ export function defaultParams(d){
 // 4. Smoothing (s > 0): a majority filter of radius s × u rounds off jagged outlines.
 // Returns {labels (0 = no cell), n, faces (number of face cells)}.
 // Pixels of the regional minima of value inside mask that are at least hMin deep (h-minima transform:
-// the h-maxima of the negative, by morphological reconstruction).
+// the regional maxima of the reconstruction of -value - hMin under -value). The reconstruction copies
+// values exactly, so plateaus are found by equality, independent of rounding and of the contrast.
+
+// Regional maxima of r inside mask: 8-connected plateaus of equal value with no higher neighbour.
+export function regionalMaxima(r, mask, w, h){
+  const n = w * h, out = new Uint8Array(n), seen = new Uint8Array(n), stack = [], plateau = [];
+  for (let s = 0; s < n; s++) {
+    if (!mask[s] || seen[s]) continue;
+    const v = r[s]; let top = true; plateau.length = 0; seen[s] = 1; stack.push(s);
+    while (stack.length) {
+      const i = stack.pop(), x = i % w, y = (i - x) / w; plateau.push(i);
+      forNeighbors8(x, y, w, h, j => { if (!mask[j]) return; if (r[j] > v) top = false; else if (r[j] === v && !seen[j]) { seen[j] = 1; stack.push(j); } });
+    }
+    if (top) for (const i of plateau) out[i] = 1;
+  }
+  return out;
+}
 export function hMinima(value, mask, w, h, hMin){
   const n = w * h, neg = new Float32Array(n), lowered = new Float32Array(n);
   for (let i = 0; i < n; i++) { neg[i] = mask[i] ? -value[i] : -1e9; lowered[i] = neg[i] - hMin; }
   const rec = reconstruct(lowered, neg, w, h);
-  const out = new Uint8Array(n);
-  for (let i = 0; i < n; i++) out[i] = mask[i] && neg[i] - rec[i] >= hMin * (1 - 1e-4) ? 1 : 0;
-  return out;
+  return regionalMaxima(rec, mask, w, h);
 }
 
 export function segment(gray, mask, w, h, p){
@@ -257,8 +271,7 @@ export function brightFaces(gray, mask, dark, w, h, d, hB){
   const pos = new Float32Array(n), lowered = new Float32Array(n), neg = new Float32Array(n);
   for (let i = 0; i < n; i++) { pos[i] = mask[i] ? blurred[i] : -1e9; lowered[i] = pos[i] - hB; neg[i] = -pos[i]; }
   const rec = reconstruct(lowered, pos, w, h);
-  const topOn = new Uint8Array(n);
-  for (let i = 0; i < n; i++) topOn[i] = mask[i] && pos[i] - rec[i] >= hB * (1 - 1e-4) ? 1 : 0;
+  const topOn = regionalMaxima(rec, mask, w, h);
   const tops = components(topOn, w, h, true);
   // each top's dome: the pixels it wins (flooding downwards) that are brighter than halfway between
   // the top and the darkest pixel it wins (the half-maximum outline of the bright patch)
@@ -407,7 +420,8 @@ export function keepLargestPieces(labels, w, h){
     const p = piece[i];
     if (!p || largest.get(owner[p]) === p) continue;
     const m = border.get(p);
-    if (m) labels[i] = [...m].sort((a, b) => b[1] - a[1])[0][0];
+    // a piece with no other cell next to it is left out, so that no cell is in two places
+    labels[i] = m ? [...m].sort((a, b) => b[1] - a[1])[0][0] : 0;
   }
 }
 
@@ -652,8 +666,20 @@ export function autoSplit(labels, value, w, h, L, d, next, minPiece = 20, streng
 }
 
 export function drawCell(labels, mask, w, h, inside, L, minPiece = 20){
+  const before = new Map();
+  for (let i = 0; i < labels.length; i++) if (inside[i] && mask[i]) { before.set(i, labels[i]); labels[i] = L; }
+  // an outline drawn across a gap in the region can fall apart: the new cell is its largest piece and
+  // the other pieces go back to what they were
+  const drawn = new Uint8Array(labels.length);
+  for (const i of before.keys()) drawn[i] = 1;
+  const parts = components(drawn, w, h, false);
+  if (parts.n > 1) {
+    let big = 1;
+    for (let k = 2; k <= parts.n; k++) if (parts.sizes[k] > parts.sizes[big]) big = k;
+    for (const [i, v] of before) if (parts.labels[i] !== big) { labels[i] = v; before.delete(i); }
+  }
   const affected = new Set();
-  for (let i = 0; i < labels.length; i++) if (inside[i] && mask[i]) { if (labels[i]) affected.add(labels[i]); labels[i] = L; }
+  for (const v of before.values()) if (v) affected.add(v);
   let next = L + 1;
   for (const A of affected) {
     const on = new Uint8Array(labels.length);
@@ -832,7 +858,9 @@ export function measure(labels, mask, w, h, {scale = 1, x0 = 0, y0 = 0} = {}){
 // and the manual choices 'excluded' and 'space' (intercellular space). manual maps label → status.
 export function classify(cells, {minArea = 0, maxArea = Infinity, excludeEdge = true} = {}, manual = {}){
   for (const c of cells) {
-    c.status = manual[c.label] || (c.area < minArea ? 'small' : c.area > maxArea ? 'large' : excludeEdge && c.edge ? 'edge' : 'ok');
+    // a cell cut by the edge stays 'edge' however little of it is inside, so that it still counts (by
+    // the fraction inside) for regions sampling part of a tissue
+    c.status = manual[c.label] || (c.area > maxArea ? 'large' : excludeEdge && c.edge ? 'edge' : c.area < minArea ? 'small' : 'ok');
   }
   return cells;
 }

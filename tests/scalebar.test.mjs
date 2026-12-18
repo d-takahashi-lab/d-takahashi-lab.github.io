@@ -32,3 +32,9 @@ test('no bar: noise, a large flat area and a thick block are ignored', () => {
   const rgba = image(w, h, 60, 40, [[0, 200, 499, 299, [0, 0, 0]], [50, 50, 149, 89, [255, 255, 255]]]);
   assert.equal(detectScaleBar(rgba, w, h), null);
 });
+
+test('a bar on a black box: the bar, not the edge of the box', () => {
+  const w = 400, h = 300;
+  const rgba = image(w, h, 200, 0, [[280, 240, 394, 269, [0, 0, 0]], [300, 250, 379, 252, [255, 255, 255]]]);
+  assert.equal(detectScaleBar(rgba, w, h).length, 80);
+});
