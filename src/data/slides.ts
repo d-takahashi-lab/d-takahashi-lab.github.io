@@ -238,5 +238,103 @@ export const slides = [
     "altEn": "Open grassland beneath clouds",
     "position": "50% 50%",
     "original": "R1003435.jpeg"
+  },
+  {
+    "file": "slideshow-gr000528.webp",
+    "alt": "砂地に広がる小さな植物",
+    "altEn": "Small plants growing across sandy ground",
+    "position": "50% 50%",
+    "original": "GR000528.jpeg"
+  },
+  {
+    "file": "slideshow-gr000739.webp",
+    "alt": "枝を広げる木々と差し込む光",
+    "altEn": "Spreading tree branches in the light",
+    "position": "50% 50%",
+    "original": "GR000739.jpeg"
+  },
+  {
+    "file": "slideshow-gr000787.webp",
+    "alt": "雲を背景にした木々",
+    "altEn": "Trees against a cloudy sky",
+    "position": "50% 50%",
+    "original": "GR000787.jpeg"
+  },
+  {
+    "file": "slideshow-gr000961.webp",
+    "alt": "光を受けた葉の接写",
+    "altEn": "A close view of sunlit leaves",
+    "position": "50% 50%",
+    "original": "GR000961.jpeg"
+  },
+  {
+    "file": "slideshow-gr000986.webp",
+    "alt": "低い山々と草地に立つ木々",
+    "altEn": "Trees in grassland beneath low hills",
+    "position": "50% 50%",
+    "original": "GR000986.jpeg"
+  },
+  {
+    "file": "slideshow-gr001212.webp",
+    "alt": "湖を見渡す草地と岩",
+    "altEn": "Grass and rocks overlooking a lake",
+    "position": "50% 50%",
+    "original": "GR001212.jpeg"
+  },
+  {
+    "file": "slideshow-gr001223.webp",
+    "alt": "山々に囲まれた湖",
+    "altEn": "A lake surrounded by mountains",
+    "position": "50% 50%",
+    "original": "GR001223.jpeg"
+  },
+  {
+    "file": "slideshow-gr001378.webp",
+    "alt": "雪を頂く山々と手前の木々",
+    "altEn": "Snow-covered peaks above trees",
+    "position": "50% 50%",
+    "original": "GR001378.jpeg"
+  },
+  {
+    "file": "slideshow-gr001721.webp",
+    "alt": "雲に覆われた深い谷",
+    "altEn": "A deep valley beneath clouds",
+    "position": "50% 50%",
+    "original": "GR001721.jpeg"
+  },
+  {
+    "file": "slideshow-gr001758.webp",
+    "alt": "雲のかかる山々と谷",
+    "altEn": "Cloud-covered mountains and a valley",
+    "position": "50% 50%",
+    "original": "GR001758.jpeg"
+  },
+  {
+    "file": "slideshow-gr002001.webp",
+    "alt": "地面を覆う小さな葉",
+    "altEn": "Small leaves covering the ground",
+    "position": "50% 50%",
+    "original": "GR002001.jpeg"
+  },
+  {
+    "file": "slideshow-gr002008.webp",
+    "alt": "森林の斜面と木々",
+    "altEn": "Trees on a forested hillside",
+    "position": "50% 50%",
+    "original": "GR002008.jpeg"
+  },
+  {
+    "file": "slideshow-gr002015.webp",
+    "alt": "枝に絡む細い地衣類",
+    "altEn": "Fine lichens on a branch",
+    "position": "50% 50%",
+    "original": "GR002015.jpeg"
+  },
+  {
+    "file": "slideshow-gr002170.webp",
+    "alt": "シダが茂る森林",
+    "altEn": "Ferns in a forest",
+    "position": "50% 50%",
+    "original": "GR002170.jpeg"
   }
 ];
