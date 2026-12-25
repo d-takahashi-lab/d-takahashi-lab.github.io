@@ -1,5 +1,39 @@
 [
   {
+    "id": "2026-12-25-f281742c",
+    "date": "2026-12-25",
+    "status": "published",
+    "type": "EVENT",
+    "anchor": "news-2026-12-25-f281742c",
+    "ja": {
+      "title": "東京大学で講義と生物科学セミナーを行いました",
+      "summary": "",
+      "body": "東京大学大学院理学系研究科・塚谷研究室にお招きいただき、高橋大輔が学部生向けの講義と生物科学セミナーを行いました。講義では植物の凍結耐性の仕組みと研究の意義を、セミナーではシロイヌナズナの凍結耐性から作物の低温応答、復活植物の乾燥耐性まで、当研究室の取り組みを紹介しました。\n学生の皆さんや先生方との質疑・意見交換を通じて、自分たちの研究を別の角度から捉える多くの気づきを得ました。講義・セミナー後には、ベルギービールやヘイジーIPAなど、さまざまなビールをいただきながら、研究の話から日々の話題まで楽しく交流しました。\nお招きくださった古賀先生、研究室の皆さま、ご参加いただいた皆さま、ありがとうございました。"
+    },
+    "en": {
+      "title": "Lecture and seminar at the University of Tokyo",
+      "summary": "",
+      "body": "Daisuke Takahashi was invited to the Tsukaya Laboratory at the Graduate School of Science, the University of Tokyo, to give an undergraduate lecture and a Biological Sciences Seminar. The lecture covered the mechanisms of freezing tolerance in plants and the significance of this research. The seminar introduced our laboratory’s work, ranging from freezing tolerance in Arabidopsis to cold responses in crops and desiccation tolerance in resurrection plants.\nQuestions and discussions with students and faculty offered many new insights and helped us see our research from different perspectives. After the lecture and seminar, I enjoyed a variety of beers, including Belgian beers and hazy IPAs, while chatting about research and everyday life.\nI thank Associate Professor Koga for the invitation, and everyone in the laboratory and all participants for their warm welcome and engaging discussions."
+    },
+    "link": "https://www.bs.s.u-tokyo.ac.jp/~bionev2/5449.html",
+    "images": [
+      {
+        "src": "images/news/d663cf08-0035-43cb-b0d5-548cf5219c66.jpg",
+        "alt": "東京大学で講義と生物科学セミナーを行いました（1）",
+        "altEn": "Lecture and seminar at the University of Tokyo（1）",
+        "caption": "",
+        "captionEn": ""
+      },
+      {
+        "src": "images/news/4ab06f40-6c32-496a-9823-38234d9d49f1.jpg",
+        "alt": "東京大学で講義と生物科学セミナーを行いました（2）",
+        "altEn": "Lecture and seminar at the University of Tokyo（2）",
+        "caption": "",
+        "captionEn": ""
+      }
+    ]
+  },
+  {
     "id": "2026-11-30-9d9c95d4",
     "date": "2026-12-02",
     "status": "published",
