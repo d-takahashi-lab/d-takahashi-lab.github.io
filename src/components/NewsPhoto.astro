@@ -1,0 +1,43 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  src: string;
+  alt: string;
+  first?: boolean;
+}
+
+const { src, alt, first = false } = Astro.props;
+const sources = import.meta.glob<{ default: ImageMetadata }>(
+  '/site-public/images/news/*.{jpg,png,webp,gif}',
+  { eager: true },
+);
+const original = sources[`/site-public/${src}`]?.default;
+const width = original ? Math.min(original.width, 1600) : 1400;
+const widths = [...new Set([640, 960, width].filter((size) => size <= width))];
+const loading = first ? 'eager' : 'lazy';
+---
+{original && original.format !== 'gif' ? (
+  <Image
+    src={original}
+    alt={alt}
+    width={width}
+    widths={widths}
+    sizes="(max-width: 700px) 92vw, (max-width: 1200px) 90vw, 1100px"
+    format="webp"
+    quality={80}
+    loading={loading}
+    fetchpriority={first ? 'high' : 'auto'}
+    decoding="async"
+  />
+) : (
+  <img
+    src={`${import.meta.env.BASE_URL}${src}`}
+    alt={alt}
+    width={original?.width || 1400}
+    height={original?.height || 900}
+    loading={loading}
+    decoding="async"
+  />
+)}

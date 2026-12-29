@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import NewsPhoto from './NewsPhoto.astro';
 import { pageUrl, type Language } from '../lib/i18n';
 import { newsOpening, publishedNews, type NewsRecord } from '../data/news';
 
@@ -11,7 +12,6 @@ interface Props {
 const { article: n, lang = 'ja' } = Astro.props;
 const en = lang === 'en';
 const text = n[lang];
-const base = import.meta.env.BASE_URL;
 // Japanese-only articles send the English language switch to the news list instead.
 const hasEnglish = publishedNews('en').some((p) => p.id === n.id);
 const related = n.link ? (n.link.startsWith('https://') ? n.link : `${pageUrl('', lang)}${n.link}`) : '';
@@ -41,7 +41,7 @@ const paragraphs = text.body.split(/\n\s*\n/).filter(Boolean);
           const caption = en ? image.captionEn : image.caption;
           return (
             <figure>
-              <img src={`${base}${image.src}`} alt={en ? image.altEn || image.alt : image.alt} width="1400" height="900" loading={i === 0 ? 'eager' : 'lazy'} />
+              <NewsPhoto src={image.src} alt={en ? image.altEn || image.alt : image.alt} first={i === 0} />
               {caption && <figcaption>{caption}</figcaption>}
             </figure>
           );
