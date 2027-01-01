@@ -1,12 +1,19 @@
 // Published slideshow photographs, shared by the Japanese and English pages.
 export const slides = [
   {
+    "file": "slideshow-distant-peak.webp",
+    "alt": "暗い山の輪郭の間に見える明るい峰",
+    "position": "50% 50%",
+    "original": "GR001426.jpeg",
+    "altEn": "A distant bright peak framed by dark mountain silhouettes",
+    "pinned": true
+  },
+  {
     "file": "slideshow-leaf-texture.webp",
     "alt": "表面と縁が霜で白く縁取られた植物の葉",
     "position": "50% 50%",
     "original": "DSC_2171.jpeg",
-    "altEn": "Leaves coated and edged with frost",
-    "pinned": true
+    "altEn": "Leaves coated and edged with frost"
   },
   {
     "file": "slideshow-frost.webp",
@@ -105,13 +112,6 @@ export const slides = [
     "position": "50% 0%",
     "original": "GR001395.jpeg",
     "altEn": "A rocky mountain ridge covered in snow"
-  },
-  {
-    "file": "slideshow-distant-peak.webp",
-    "alt": "暗い山の輪郭の間に見える明るい峰",
-    "position": "50% 50%",
-    "original": "GR001426.jpeg",
-    "altEn": "A distant bright peak framed by dark mountain silhouettes"
   },
   {
     "file": "slideshow-mist-ridge.webp",
